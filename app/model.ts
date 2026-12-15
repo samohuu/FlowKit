@@ -1,0 +1,20 @@
+export const states = ["待处理", "进行中", "待验收", "已完成"];
+export const tags = ["产品", "设计", "前端", "后端", "测试", "运营"];
+export const levels = ["低", "中", "高"];
+export const people = ["林一", "陈晨", "苏晴", "周航", "许安"];
+export type Task = {
+  id: number;
+  project: number;
+  title: string;
+  body: string;
+  owner: number;
+  tag: number;
+  status: number;
+  priority: number;
+  due: string;
+  cover: number;
+  version: number;
+  comments: { text: string; time: string }[];
+};
+export type Project = { id: number; name: string };
+export type Data = { projects: Project[]; tasks: Task[] };
