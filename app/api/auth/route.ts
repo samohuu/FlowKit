@@ -55,6 +55,12 @@ export async function POST(req: Request) {
     )) as Buffer;
     if (!row || !timingSafeEqual(key, Buffer.from(String(row.hash), "hex")))
       return fail("邮箱或密码错误", 401);
+    if (
+      !sql
+        .prepare("SELECT 1 FROM users WHERE id=? AND hash=?")
+        .get(row.id, row.hash)
+    )
+      return fail("凭据已更新，请重新登录", 401);
     id = String(row.id);
   } else return fail("无效操作");
   await switchSession(id);

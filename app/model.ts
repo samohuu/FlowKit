@@ -24,14 +24,21 @@ export type Task = {
   status: number;
   priority: number;
   due: string;
+  estimate: number;
   cover: number;
   version: number;
   comments: { text: string; time: string }[];
 };
-export type Project = { id: number; name: string };
+export type Project = {
+  id: number;
+  name: string;
+  archived: number;
+  version: number;
+};
 export type GoalPlan = {
   project: number;
   goal: string;
+  canUndo: number;
   start: string;
   days: number;
   minutes: number;

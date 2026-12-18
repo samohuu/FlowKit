@@ -6,6 +6,7 @@ type Trio = [Item, Item, Item];
 // Each row describes one small preparation, one main action and a concrete deliverable.
 function career(goal: string): Trio[] {
   const role = direction(goal);
+  const internship = goal.includes("实习");
   const tech =
     role === "前端开发"
       ? [
@@ -29,14 +30,21 @@ function career(goal: string): Trio[] {
   return [
     [
       [
-        "明确" + role + "实习的筛选条件",
-        "写下可到岗日期、每周可工作天数、实习时长和城市范围，标出不能妥协的条件。",
+        "明确" + role + (internship ? "实习" : "岗位") + "的筛选条件",
+        internship
+          ? "写下可到岗日期、每周可工作天数、实习时长和城市范围，标出不能妥协的条件。"
+          : "写下可到岗日期、意向岗位、城市和通勤范围，标注必须满足的条件。",
       ],
       [
-        "收集 5 个正在招聘的实习岗位",
+        internship
+          ? "收集 5 个正在招聘的实习岗位"
+          : "收集 5 个正在招聘的匹配岗位",
         "在企业招聘页搜索" +
           role +
-          "实习，逐个核对在校年级和出勤要求。记录公司、岗位、链接与截止时间。",
+          (internship
+            ? "实习，逐个核对在校年级和出勤要求。"
+            : "，逐个核对工作经验和技能要求。") +
+          "记录公司、岗位、链接与截止时间。",
       ],
       [
         "找出 3 个高频技能",
@@ -588,6 +596,7 @@ export function localPlan(goal: string, count: number, minutes: number) {
                 ? index
                 : 7 + ((index - 29) % 22);
       trio = jobs[n];
+      if (n === 3 && minutes < 45) trio = [trio[0], trio[2], trio[1]];
     } else trio = practice(goal, index, count);
     const steps: Step[] = trio.map(([title, detail], i) => ({
       title,

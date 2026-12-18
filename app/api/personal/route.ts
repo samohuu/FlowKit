@@ -18,7 +18,7 @@ async function handle(req: Request, write: boolean) {
     const message = write ? change(sql, v, now) : undefined;
     const journal = snapshot(sql, now);
     const data =
-      (v?.action === "batch" || v?.action === "schedule") && !message
+      (!write || v?.action === "batch" || v?.action === "schedule") && !message
         ? read(sql)
         : undefined;
     sql.exec("COMMIT");

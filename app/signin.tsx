@@ -38,8 +38,8 @@ export default function SignIn() {
           FlowKit
         </div>
         <div>
-          <h1>安排好自己的每一天</h1>
-          <p>规划任务，记录专注时间，养成自己的习惯。</p>
+          <h1>从一个目标，走到每一天。</h1>
+          <p>把目标拆成每日计划，专注完成眼前这一步。</p>
         </div>
       </div>
       <div className="entry">
@@ -70,7 +70,7 @@ export default function SignIn() {
                 required
                 name="name"
                 maxLength={16}
-                placeholder="看板中显示的名字"
+                placeholder="你的昵称"
                 autoComplete="nickname"
               />
             </label>
@@ -117,7 +117,7 @@ export default function SignIn() {
           >
             体验演示看板
           </button>
-          <small>演示空间供本机访客共用，注册后拥有独立的个人空间。</small>
+          <small>演示空间供本机访客共用，请用个人账号保存私人内容。</small>
         </form>
       </div>
     </main>

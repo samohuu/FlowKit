@@ -203,7 +203,11 @@ export function change(
         if (
           task !== null &&
           (!int(task) ||
-            !sql.prepare("SELECT id FROM tasks WHERE id=?").get(task))
+            !sql
+              .prepare(
+                "SELECT id FROM tasks WHERE id=? AND project IN (SELECT id FROM projects WHERE archived=0)",
+              )
+              .get(task))
         )
           return invalid;
         const duration = t.remaining ? t.duration : v.duration;
@@ -247,21 +251,17 @@ export function change(
         )
         .run(project, goal.trim(), day, days, minutes);
       const add = sql.prepare(
-        "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due) VALUES(?,?,?,0,?,0,1,?)",
+        "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due,estimate) VALUES(?,?,?,0,?,0,1,?,?)",
       );
       for (const [i, steps] of rows.entries()) {
         for (const step of steps) {
           add.run(
             project,
             step.title.trim(),
-            "预计 " +
-              step.minutes +
-              " 分钟 · 第 " +
-              (i + 1) +
-              " 天\n" +
-              step.detail.trim(),
+            step.detail.trim(),
             isJob(goal) ? 7 : 6,
             shift(day, i),
+            step.minutes,
           );
         }
       }
@@ -270,7 +270,9 @@ export function change(
     case "batch": {
       if (
         !int(v.project) ||
-        !sql.prepare("SELECT id FROM projects WHERE id=?").get(v.project) ||
+        !sql
+          .prepare("SELECT id FROM projects WHERE id=? AND archived=0")
+          .get(v.project) ||
         !Array.isArray(v.items) ||
         !v.items.length ||
         v.items.length > 30 ||

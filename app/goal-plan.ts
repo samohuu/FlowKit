@@ -11,7 +11,7 @@ export function infer(goal: string) {
     .replace(/\s+/g, "")
     .replace(/两/g, "二")
     .replace(
-      /[零一二三四五六七八九十]+(?=个?(?:天|周|个月|月内|小时|分钟))/g,
+      /[零一二三四五六七八九十]+(?=个?(?:天|周|月|半?小时|分钟))/g,
       (value) => {
         if (value.includes("十")) {
           const [a, b] = value.split("十");
@@ -25,17 +25,21 @@ export function infer(goal: string) {
   const normalizedTime = normalized
     .replace(/(\d+)个半小时/g, "$1.5小时")
     .replace(/半小时/g, "30分钟");
-  const term = normalized.match(/(\d+)(天|周|个月|月内)/);
   const time = normalizedTime.match(
-    /(?:每天|每日|一天|日均)(?:投入|学习|用|花|可用|有|安排|练习|能|可以|只|拿出|大约|约|抽出|时间|为|是)*(\d+(?:\.\d+)?)(?:个)?(小时|分钟|h|min)(半)?/i,
+    /(?:每天|每日|(?<!\d)1天|日均)(?:投入|学习|用|花|可用|有|安排|练习|能|可以|只|拿出|大约|约|抽出|时间|为|是|工作|复习|坚持|最多|至少)*(\d+(?:\.\d+)?)(?:个)?(小时|分钟|h|min)(?:(半)|(\d+)(?:分钟|min))?/i,
   );
+  // Keep the daily allowance in “一天两小时，持续两周” out of the duration.
+  const term = (
+    time ? normalizedTime.replace(time[0], "") : normalizedTime
+  ).match(/(\d+)(天|个?周|个月|月内)/);
   return {
     days: term
-      ? Number(term[1]) * (term[2] === "天" ? 1 : term[2] === "周" ? 7 : 30)
+      ? Number(term[1]) *
+        (term[2] === "天" ? 1 : term[2].endsWith("周") ? 7 : 30)
       : 30,
     minutes: time
       ? Math.round(Number(time[1]) * (/小时|^h$/i.test(time[2]) ? 60 : 1)) +
-        (time[3] ? 30 : 0)
+        (time[3] ? 30 : Number(time[4] || 0))
       : 120,
   };
 }

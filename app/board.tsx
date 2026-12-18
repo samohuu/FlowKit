@@ -1,12 +1,23 @@
 "use client";
+import { ProjectTools, Archived } from "./project-tools";
+import { Settings } from "./settings";
+import { Settings2 } from "lucide-react";
 import { Plan, Habits, Notes, Review } from "./planner";
 import { useJournal } from "./use-journal";
 import { timerText, remainingSeconds, type Journal } from "./personal";
-import { Timer, Sun, Flame, BookOpen, Sparkles } from "lucide-react";
+import {
+  Archive,
+  Target,
+  Timer,
+  Sun,
+  Flame,
+  BookOpen,
+  Sparkles,
+} from "lucide-react";
 import { RouteView } from "./daily-goals";
 import { Goals } from "./goals";
 
-import { useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import {
   Layers,
   SquareCheckBig,
@@ -42,12 +53,14 @@ function Avatar({ id, people }: { id: number; people: string[] }) {
 export default function Board({
   initial,
   journal: initialJournal,
-  user,
+  user: originalUser,
 }: {
   initial: Data;
   journal: Journal;
   user: { id: string; name: string };
 }) {
+  const [user, profile] = useState(originalUser),
+    [settings, configure] = useState(false);
   const people = [user.name];
   const noteGuard = useRef(false);
   const [goals, setGoals] = useState(false);
@@ -67,8 +80,20 @@ export default function Board({
     BookOpen,
     ChartNoAxesColumn,
   ];
-  const [data, setData] = useState(initial),
-    [project, setProject] = useState(-1),
+  const [all, setData] = useState(initial),
+    [archive, showArchive] = useState(false);
+  const data = useMemo(() => {
+    const projects = all.projects.filter((p) => !p.archived);
+    const active = new Set(projects.map((p) => p.id));
+    return {
+      ...all,
+      projects,
+      plans: all.plans.filter((p) => active.has(p.project)),
+      tasks: all.tasks.filter((t) => active.has(t.project)),
+    };
+  }, [all]);
+  const retired = all.projects.filter((p) => p.archived);
+  const [project, setProject] = useState(-1),
     [requestedView, setView] = useState<number | null>(null);
   const [query, setQuery] = useState(""),
     [tagFilter, setTagFilter] = useState(-1),
@@ -87,10 +112,13 @@ export default function Board({
   const tools = useJournal(initialJournal, user.id, setData);
   const { journal, sync } = tools;
   const [quick, setQuick] = useState("");
-  const [quickProject, selectQuick] = useState(
+  const [preferred, selectQuick] = useState(
     initial.projects.find((p) => p.name === "学习计划")?.id ??
       initial.projects[0].id,
   );
+  const quickProject = data.projects.some((p) => p.id === preferred)
+    ? preferred
+    : data.projects[0].id;
   const [completion, announce] = useState("");
   const lastTimer = useRef(journal.timer);
   useEffect(() => {
@@ -111,6 +139,9 @@ export default function Board({
     return () => clearTimeout(timeout);
   }, [completion]);
   const current = data.projects.find((p) => p.id === project);
+  useEffect(() => {
+    if (project > 0 && !current) choose(-1);
+  }, [project, current]);
   const plan = data.plans.find((p) => p.project === project);
   const view = requestedView ?? (plan ? 3 : 0);
   const scope = data.tasks.filter((t) =>
@@ -139,6 +170,7 @@ export default function Board({
     setView(null);
     setSide(false);
     setMessage("");
+    window.scrollTo(0, 0);
   }
   function close() {
     dialog.current?.close();
@@ -157,6 +189,7 @@ export default function Board({
       tag: 6,
       priority: 1,
       due,
+      estimate: 0,
       cover: 0,
       comments: [],
     };
@@ -321,16 +354,42 @@ export default function Board({
             <Plus />
           </button>
         </h4>
-        {data.projects.map((p) => (
-          <button
-            key={p.id}
-            className={"project " + (p.id === project ? "active" : "")}
-            onClick={() => choose(p.id)}
-          >
-            <b style={{ background: colors[((p.id - 1) % 3) + 1] }} />
-            {p.name}
+        {[...data.projects]
+          .sort(
+            (a, b) =>
+              Number(data.plans.some((x) => x.project === b.id)) -
+              Number(data.plans.some((x) => x.project === a.id)),
+          )
+          .map((p) => (
+            <button
+              key={p.id}
+              className={"project " + (p.id === project ? "active" : "")}
+              onClick={() => choose(p.id)}
+            >
+              {data.plans.some((x) => x.project === p.id) ? (
+                <Target />
+              ) : (
+                <b style={{ background: colors[((p.id - 1) % 3) + 1] }} />
+              )}
+              {p.name}
+            </button>
+          ))}
+        {!!retired.length && (
+          <button onClick={() => showArchive(true)}>
+            <Archive />
+            已归档<small>{retired.length}</small>
           </button>
-        ))}
+        )}
+        <button
+          className="settingsBtn"
+          onClick={() => {
+            setSide(false);
+            configure(true);
+          }}
+        >
+          <Settings2 />
+          个人设置
+        </button>
         <div className="account">
           <Avatar people={people} id={0} />
           <div>
@@ -364,6 +423,26 @@ export default function Board({
           </button>
         </div>
       </aside>
+      {settings && (
+        <Settings
+          data={all}
+          journal={journal}
+          user={user}
+          rename={(name) => profile({ ...user, name })}
+          close={() => configure(false)}
+        />
+      )}
+      {archive && (
+        <Archived
+          projects={retired}
+          workspace={user.id}
+          close={() => showArchive(false)}
+          restore={(data, id) => {
+            setData(data);
+            choose(id);
+          }}
+        />
+      )}
       <main>
         <header>
           <button aria-label="切换侧栏" onClick={() => setSide(!side)}>
@@ -406,19 +485,23 @@ export default function Board({
             />
             <kbd>Ctrl K</kbd>
           </label>
-          <Avatar people={people} id={0} />
-          {project < 0 && project >= -2 && (
-            <button
-              className="goals"
-              onClick={() => {
-                tools.warn("");
-                setGoals(true);
-              }}
-            >
-              <Sparkles />
-              目标规划
-            </button>
-          )}
+          <button
+            className="profileIcon"
+            aria-label="打开个人设置"
+            onClick={() => configure(true)}
+          >
+            <Avatar people={people} id={0} />
+          </button>
+          <button
+            className="goals"
+            onClick={() => {
+              tools.warn("");
+              setGoals(true);
+            }}
+          >
+            <Sparkles />
+            目标规划
+          </button>
         </header>
         <section className={project < 0 ? "personal" : ""}>
           {tools.error && (
@@ -444,6 +527,10 @@ export default function Board({
               key={project}
               {...tools}
               user={user.name}
+              onPlan={() => {
+                tools.warn("");
+                setGoals(true);
+              }}
               choose={choose}
               calendar={project === -2}
               data={data}
@@ -465,11 +552,25 @@ export default function Board({
           ) : project === -3 ? (
             <Habits {...tools} />
           ) : project === -4 ? null : project === -5 ? (
-            <Review user={user.id} journal={journal} data={data} />
+            <Review user={user.id} journal={journal} data={all} />
           ) : (
             <>
               <div className="heading">
                 <h1>{current?.name || pages[0]}</h1>
+                {current && (
+                  <ProjectTools
+                    key={current.id + "-" + current.version}
+                    project={current}
+                    workspace={user.id}
+                    plan={plan}
+                    tasks={scope}
+                    today={journal.today}
+                    onChange={(next, archived) => {
+                      setData(next);
+                      choose(archived ? -1 : current.id);
+                    }}
+                  />
+                )}
                 <button className="primary" onClick={() => open()}>
                   <Plus />
                   新建任务
@@ -531,10 +632,11 @@ export default function Board({
               )}
               {view === 3 && plan ? (
                 <RouteView
-                  key={project}
+                  key={project + "-" + current?.version}
                   plan={plan}
                   today={journal.today}
                   tasks={tasks}
+                  allTasks={scope}
                   open={open}
                   busy={busy}
                   save={(t) => send("save", t)}
@@ -697,6 +799,19 @@ export default function Board({
                     </select>
                   </label>
                 ))}
+                <label>
+                  预计分钟（可选）
+                  <input
+                    type="number"
+                    min={0}
+                    max={480}
+                    value={draft.estimate || ""}
+                    placeholder="未设置"
+                    onChange={(e) =>
+                      setDraft({ ...draft, estimate: Number(e.target.value) })
+                    }
+                  />
+                </label>
                 <label>
                   截止日期
                   <input

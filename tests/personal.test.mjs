@@ -260,3 +260,166 @@ run("目标规划支持演示账号、短时学习和定制计划，校验模型
   assert.equal((await a.send("/assist", { ...ai, days: 2 })).status, 502);
   assert.equal((await a.send("/assist", { ...input, days: 91 })).status, 400);
 });
+
+run("剩余任务按工作日重排，预算约束、撤销与版本冲突", async () => {
+  const a = await account();
+  const days = 3,
+    minutes = 120,
+    day = "2099-01-01";
+  const goal = "学习 React";
+  const { rows } = await (
+    await a.send("/assist", { mode: "daily", text: goal, days, minutes, day })
+  ).json();
+  const result = await (
+    await a.send("/personal", {
+      action: "schedule",
+      goal,
+      name: goal,
+      rows,
+      day,
+      days,
+      minutes,
+    })
+  ).json();
+  const id = result.created;
+  const current = async () =>
+    await (
+      await fetch(base + "/api", { headers: { cookie: a.cookie } })
+    ).json();
+  const mark = async (t) =>
+    a.send("", { ...t, action: "save", status: 3, note: "" });
+  const res = await mark(result.data.tasks[0]);
+  assert.ok(res.ok);
+  const before = await current();
+  const command = (data, action, extra = {}) =>
+    a.send("/projects", {
+      action,
+      id,
+      version: data.projects.find((p) => p.id === id).version,
+      stamp: JSON.stringify(data.tasks.map((t) => [t.id, t.version])),
+      from: day,
+      weekdaysOnly: true,
+      budget: 60,
+      ...extra,
+    });
+  assert.equal((await command(before, "reflow", { budget: 30 })).status, 400);
+  assert.deepEqual(await current(), before);
+  const reordered = await (await command(before, "reflow")).json();
+  assert.deepEqual(reordered.tasks[0], before.tasks[0]);
+  assert.equal(reordered.plans[0].canUndo, 1);
+  const load = new Map();
+  for (const t of reordered.tasks) {
+    assert.ok(![0, 6].includes(new Date(t.due).getUTCDay()));
+    load.set(t.due, (load.get(t.due) ?? 0) + t.estimate);
+  }
+  assert.ok([...load.values()].every((n) => n <= 60));
+  assert.equal((await command(before, "reflow")).status, 409);
+  const restored = await (await command(reordered, "undo")).json();
+  assert.deepEqual(
+    restored.tasks.map((t) => t.due),
+    before.tasks.map((t) => t.due),
+  );
+  assert.deepEqual(restored.plans, before.plans);
+  const changed = await (await command(restored, "reflow")).json();
+  assert.ok((await mark(changed.tasks[1])).ok);
+  assert.equal((await current()).plans[0].canUndo, 0);
+  assert.equal((await command(await current(), "undo")).status, 409);
+  assert.equal((await current()).tasks[1].status, 3);
+});
+run("项目改名、归档、阻止旧写入并恢复", async () => {
+  const a = await account();
+  const r = await a.send("/personal", {
+    action: "batch",
+    project: 1,
+    items: ["不可丢失"],
+    day: "2030-01-01",
+    interval: 1,
+  });
+  const { data } = await r.json();
+  const postProject = (action, version) =>
+    a.send("/projects", { action, id: 1, version, name: "新计划" });
+  const renamed = await (await postProject("rename", 1)).json();
+  assert.equal(renamed.projects[0].name, "新计划");
+  const archived = await (await postProject("archive", 2)).json();
+  assert.equal(archived.projects[0].archived, 1);
+  assert.equal(
+    (await a.send("", { ...data.tasks[0], action: "delete" })).status,
+    409,
+  );
+  assert.equal(
+    (
+      await a.send("/personal", {
+        action: "batch",
+        project: 1,
+        items: ["新"],
+        day: "2030-01-01",
+        interval: 1,
+      })
+    ).status,
+    400,
+  );
+  const restored = await (await postProject("restore", 3)).json();
+  assert.equal(restored.projects[0].archived, 0);
+  assert.deepEqual(restored.tasks, data.tasks);
+});
+run("修改昵称和密码后旧会话失效，保留当前会话", async () => {
+  const a = await account(),
+    newPassword = crypto.randomUUID();
+  const login = (password) =>
+    post("/auth", { action: "login", password, email: a.email });
+  const other = await login(a.password);
+  const old = other.headers.get("set-cookie").split(";")[0];
+  assert.ok((await a.send("/account", { action: "name", name: "小宁" })).ok);
+  assert.equal(
+    (
+      await a.send("/account", {
+        action: "password",
+        oldPassword: "incorrect",
+        password: newPassword,
+      })
+    ).status,
+    400,
+  );
+  const updated = await a.send("/account", {
+    action: "password",
+    oldPassword: a.password,
+    password: newPassword,
+  });
+  assert.ok(updated.ok);
+  const fresh = updated.headers.get("set-cookie").split(";")[0];
+  for (const cookie of [old, a.cookie])
+    assert.equal(
+      (await fetch(base + "/api", { headers: { cookie } })).status,
+      401,
+    );
+  assert.ok((await fetch(base + "/api", { headers: { cookie: fresh } })).ok);
+  assert.equal((await login(a.password)).status, 401);
+  assert.ok((await login(newPassword)).ok);
+});
+run("旧数据库迁移保留任务、说明、完成时间和已有项目", async () => {
+  const a = await account();
+  assert.match(a.workspace, /^[a-f0-9-]{36}$/);
+  const file = join(folder, a.workspace + ".db");
+  const sql = new DatabaseSync(file);
+  try {
+    sql.exec(`CREATE TABLE projects(id INTEGER PRIMARY KEY,name TEXT NOT NULL UNIQUE);
+ CREATE TABLE tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,project INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,owner INTEGER NOT NULL,tag INTEGER NOT NULL,status INTEGER NOT NULL,priority INTEGER NOT NULL,due TEXT NOT NULL,cover INTEGER DEFAULT 0,version INTEGER DEFAULT 1,finished TEXT);
+ CREATE TABLE plans(project INTEGER PRIMARY KEY,goal TEXT,start TEXT,days INTEGER,minutes INTEGER);
+ CREATE TABLE timer(id INTEGER PRIMARY KEY,duration INTEGER,end INTEGER,remaining INTEGER,revision INTEGER,task INTEGER);
+ INSERT INTO projects VALUES(1,'旧版安排');
+ INSERT INTO plans VALUES(1,'旧版目标','2026-10-01',1,25);
+ INSERT INTO tasks VALUES(1,1,'完成复习','预计 25 分钟 · 第 1 天'||char(10)||'写一篇笔记',0,6,3,1,'2026-10-01',0,3,'2026-10-02');`);
+  } finally {
+    sql.close();
+  }
+  const read = async () =>
+    await (
+      await fetch(base + "/api", { headers: { cookie: a.cookie } })
+    ).json();
+  const data = await read();
+  assert.equal(data.tasks[0].estimate, 25);
+  assert.equal(data.tasks[0].body, "写一篇笔记");
+  assert.equal(data.tasks[0].finished, "2026-10-02");
+  assert.equal(data.projects[0].name, "旧版安排");
+  assert.deepEqual(await read(), data);
+});

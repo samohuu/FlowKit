@@ -1,0 +1,622 @@
+button {
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #9789ed;
+  outline-offset: 3px;
+}
+.heading {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.heading h1 {
+  min-width: 0;
+}
+.projectMore,
+.reflowBtn {
+  border: 1px solid #dedfed;
+  border-radius: 9px;
+  padding: 10px;
+  color: #605f79;
+}
+.projectMore:hover,
+.reflowBtn:hover,
+.optionList button:hover {
+  background: #f4f3fc;
+  color: var(--purple);
+}
+.projectMore,
+.reflowBtn,
+.heading .primary {
+  flex-shrink: 0;
+}
+.manage .row {
+  gap: 12px;
+}
+.manage h2 {
+  min-width: 0;
+}
+.manage form {
+  margin-top: 22px;
+}
+.manage form small,
+.manage p {
+  line-height: 1.7;
+}
+.manage p {
+  margin: 2px 0;
+}
+.manage form > .row button:first-child {
+  margin: 0;
+  color: #716b8b;
+}
+.manage .planInfo span {
+  margin-left: auto;
+}
+.optionList {
+  display: grid;
+  margin-top: 16px;
+  gap: 4px;
+}
+.optionList button {
+  padding: 14px 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-radius: 9px;
+  gap: 12px;
+}
+.optionList button svg:first-child {
+  color: var(--purple);
+}
+.optionList button small,
+.optionList button svg + svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.moves {
+  max-height: 25dvh;
+  overflow: auto;
+}
+.moves > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 3px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.moves small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.moves svg {
+  width: 14px;
+  height: 14px;
+}
+.goalMeter {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 15px 0 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.goalMeter b {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 500;
+}
+.goalMeter .dayProgress {
+  margin: 7px 0;
+}
+.goalMeter svg {
+  color: #968acd;
+}
+.project svg {
+  color: var(--purple);
+}
+.project {
+  flex-shrink: 0;
+}
+.planBlock .taskText {
+  flex: 1;
+}
+.routeView .scheduleRow {
+  border-radius: 8px;
+}
+.routeView .scheduleRow:hover {
+  background: #f9f9fe;
+}
+.routeView .scheduleRow .taskText {
+  text-align: left;
+}
+.routeView .planInfo {
+  border: 1px solid #e4e1fc;
+}
+.routeView .planInfo > div {
+  line-height: 1.6;
+}
+.routeView .planBlock h3 {
+  padding: 12px 16px;
+}
+@media (max-width: 640px) {
+  .heading {
+    gap: 8px;
+  }
+  .heading h1 {
+    flex: 1 1 calc(100% - 48px);
+    font-size: 20px;
+  }
+  .heading .primary,
+  .reflowBtn {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .manage .planInfo span {
+    margin: 0;
+  }
+  .manage .fields input {
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.settingsBtn {
+  margin-top: auto;
+}
+aside > .account {
+  margin-top: 4px;
+}
+aside .avatar,
+.profileIcon .avatar {
+  font-weight: bold;
+}
+.settings .switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.switches button,
+.exportBtn {
+  justify-content: center;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: #f6f7fb;
+  border: 1px solid var(--line);
+}
+.switches [aria-pressed="true"] {
+  color: #5d46c6;
+  background: #f0eeff;
+  border-color: #9587ed;
+}
+.settings h3 {
+  font-size: 15px;
+  margin: 24px 0 12px;
+}
+.settings summary {
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.settings p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.settings p[role="alert"] {
+  color: #d4495a;
+}
+.settings p[role="status"] {
+  color: #17896a;
+}
+.settings details form {
+  margin-top: 12px;
+  gap: 10px;
+}
+.settings details summary svg {
+  width: 17px;
+}
+.settings .inlineForm {
+  display: flex;
+}
+.settings .inlineForm input {
+  flex: 1;
+}
+.settings .row button {
+  padding: 6px;
+}
+.signin {
+  grid-template-columns: 51% 1fr;
+}
+.signin .art {
+  background: #443d91 url(/twilight.svg) center 55% / cover;
+  padding: clamp(40px, 5.2vw, 106px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  position: relative;
+  isolation: isolate;
+}
+.art .brand {
+  font-size: 28px;
+  gap: 13px;
+}
+.art .brand i {
+  background: #ffffff28;
+  border: 1px solid #ffffff45;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+.art h1 {
+  font-size: clamp(30px, 3.1vw, 60px);
+  letter-spacing: -0.035em;
+  margin-top: clamp(70px, 16vh, 230px);
+  text-shadow: 0 2px 10px #382b7a1c;
+}
+.art p {
+  margin-top: 18px;
+  color: #f5f3ff;
+  line-height: 1.85;
+  font-size: clamp(14px, 1.15vw, 20px);
+}
+.entry form {
+  width: min(385px, 100%);
+  gap: 20px;
+}
+.entry form h1 {
+  font-size: 30px;
+  margin-bottom: -8px;
+}
+.entry form > div:not([role]) {
+  color: var(--muted);
+  padding-bottom: 10px;
+}
+.entry form > div > button {
+  font-weight: 600;
+}
+.entry form > button,
+.entry input {
+  border-radius: 10px;
+  height: 48px;
+}
+.entry input {
+  padding-left: 14px;
+}
+.entry small {
+  line-height: 1.75;
+}
+.entry .demo:hover {
+  border-color: var(--purple);
+}
+.entry .primary {
+  box-shadow: 0 5px 12px #6550e123;
+}
+@media (min-aspect-ratio: 2/1) and (min-width: 761px) {
+  .signin .art {
+    background-position: center 66%;
+  }
+  .art h1 {
+    margin-top: 8vh;
+  }
+}
+@media (max-width: 760px) {
+  .signin {
+    display: block;
+  }
+  .signin .art {
+    padding: 22px;
+    height: 180px;
+    background-position: center 64%;
+  }
+  .signin .art::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+    z-index: -1;
+    background: linear-gradient(90deg, #32267aa6, #443c8b10);
+  }
+  .art .brand {
+    font-size: 22px;
+  }
+  .art .brand i {
+    width: 34px;
+    height: 34px;
+  }
+  .art h1 {
+    margin-top: 42px;
+    font-size: 24px;
+  }
+  .entry form h1 {
+    font-size: 24px;
+  }
+}
+@media (max-width: 640px) {
+  .profileIcon {
+    display: none;
+  }
+  .settings .inlineForm {
+    gap: 8px;
+  }
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --night: #141622;
+  --box: #1c1f2f;
+  --raised: #262a40;
+  --lavender: #bdb3ff;
+  --ink: #eff0ff;
+}
+html[data-theme="dark"] body {
+  --line: #33374e;
+  --muted: #a7aec6;
+  --purple: #a99afc;
+  background: var(--night);
+  color: var(--ink);
+}
+html[data-theme="dark"]
+  :is(
+    aside,
+    header,
+    .shell:has(.personal) aside,
+    main:has(.personal) header,
+    dialog,
+    .panel,
+    .card,
+    .clock > div
+  ) {
+  background-color: var(--box);
+  color: var(--ink);
+  border-color: var(--line);
+}
+html[data-theme="dark"]
+  :is(
+    main,
+    .personal,
+    main:has(.personal),
+    .lane,
+    .editor textarea,
+    .report,
+    .comment,
+    .noteFind
+  ) {
+  background-color: var(--night);
+  border-color: var(--line);
+}
+html[data-theme="dark"]
+  :is(
+    select,
+    input,
+    textarea,
+    .capture,
+    .search,
+    kbd,
+    .goals,
+    header .goals,
+    .days button,
+    .laneTitle small,
+    .metrics > div,
+    .controls > button[aria-label],
+    .planInfo,
+    .planBlock h3,
+    .examples button,
+    .projectMore,
+    .reflowBtn,
+    .switches button,
+    .exportBtn,
+    .liveTimer,
+    .track,
+    .dayProgress > div,
+    .allocation > div,
+    .habitItem i
+  ) {
+  background-color: var(--raised);
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme="dark"] .capture input,
+html[data-theme="dark"] .search input {
+  background: transparent;
+}
+html[data-theme="dark"]
+  :is(
+    .entry button.primary,
+    .primary,
+    .capture button,
+    .habitItem i.checked,
+    .checked,
+    .days button.chosen,
+    .days button.chosen:hover
+  ) {
+  background: #7059dc;
+  color: white;
+}
+html[data-theme="dark"] :is(.entry button.primary, .primary):hover {
+  background: #846ff1;
+}
+html[data-theme="dark"] .welcome {
+  background-color: #312e57;
+  background-image:
+    linear-gradient(90deg, #312e57 0%, #312e57de 30%, #23235344 85%),
+    url(/dawn.svg);
+  background-size:
+    100% 100%,
+    auto 100%;
+  color: var(--ink);
+}
+html[data-theme="dark"]
+  :is(
+    .summary,
+    .summary b,
+    .todayDate,
+    .taskText,
+    .panelTop,
+    .tabs .on,
+    .days b,
+    .planInfo > input,
+    .card:hover,
+    .goalHead button.activeMode
+  ) {
+  color: var(--ink);
+}
+html[data-theme="dark"] .summary {
+  background: transparent;
+}
+html[data-theme="dark"] .summary span + span {
+  border-color: #817bb5;
+}
+html[data-theme="dark"]
+  :is(
+    aside > button,
+    .panelTop button,
+    .period,
+    .foot,
+    .meta small,
+    .quick,
+    .tabs button,
+    .planInfo > div,
+    .goalPrefs label,
+    .step p,
+    .fields label,
+    .entry label button,
+    .signin input::placeholder,
+    .planBlock small,
+    .planBlock p
+  ) {
+  color: var(--muted);
+}
+html[data-theme="dark"]
+  :is(
+    aside > button.selected,
+    .project.active,
+    aside > button:hover,
+    .switches button[aria-pressed="true"],
+    .optionList button:hover,
+    .days .today:not(.chosen),
+    .days button:hover,
+    .routeView .scheduleRow:hover,
+    .over,
+    .reschedule,
+    .step > span
+  ) {
+  background: #36325b;
+  color: var(--lavender);
+}
+html[data-theme="dark"]
+  :is(
+    .goals,
+    header .goals,
+    .liveTimer,
+    .quick,
+    .download,
+    .tabs button.on,
+    .logout,
+    .entry form div button,
+    .allocation b,
+    .habitItem[aria-pressed="true"] span
+  ) {
+  color: var(--lavender);
+}
+html[data-theme="dark"] :is(.taskText.strike, .done strong) {
+  color: #979cb5;
+}
+html[data-theme="dark"]
+  :is(
+    .scheduleRow,
+    .habitItem,
+    .entry .demo,
+    .step,
+    .moves > div,
+    .manage,
+    .routeView .planInfo
+  ) {
+  border-color: var(--line);
+}
+html[data-theme="dark"] .priority {
+  background: #242b43;
+  color: #99bfff;
+}
+html[data-theme="dark"] .priority.p2 {
+  background: #422936;
+  color: #ff9da8;
+}
+html[data-theme="dark"] .priority.p1 {
+  background: #3c3227;
+  color: #ffcd81;
+}
+html[data-theme="dark"] .capture:focus-within {
+  border-color: var(--purple);
+}
+html[data-theme="dark"] .scrollPlan .step button {
+  color: var(--lavender);
+}
+html[data-theme="dark"] .entry form .primary {
+  color: white;
+}
+html[data-theme="dark"] .days button.chosen .dot {
+  background: white;
+}
+html[data-theme="dark"] .settings [role="status"] {
+  color: #8ce5d1;
+}
+html[data-theme="dark"] .settings [role="alert"] {
+  color: #fda3b3;
+}
+
+.firstGoal {
+  margin: 20px 0 10px;
+  padding: 25px 18px;
+  border-radius: 14px;
+  background: var(--raised, #f6f5ff);
+  text-align: center;
+}
+.firstGoal strong {
+  font-size: 16px;
+}
+.firstGoal p {
+  max-width: 345px;
+  line-height: 1.75;
+  margin: 10px auto 18px;
+  color: var(--muted);
+}
+.firstGoal button.primary {
+  margin: 0 auto;
+  max-width: 100%;
+  justify-content: center;
+}
+
+.routeView .planBlock h3 {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.remainingEffort {
+  color: var(--purple);
+  font-weight: 500;
+}
+@media (max-width: 480px) {
+  .routeView .planBlock h3 {
+    padding: 10px 8px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .remainingEffort {
+    order: 5;
+    width: 100%;
+  }
+}

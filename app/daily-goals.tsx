@@ -411,6 +411,7 @@ export function RouteView({
   plan,
   today,
   tasks,
+  allTasks,
   open,
   save,
   busy,
@@ -418,6 +419,7 @@ export function RouteView({
   plan: GoalPlan;
   today: string;
   tasks: Task[];
+  allTasks: Task[];
   open: (t?: Task, status?: number, due?: string) => void;
   save: (task: Task) => void;
   busy: boolean;
@@ -434,7 +436,7 @@ export function RouteView({
   const extra = tasks.filter(
     (t) => !t.due || t.due < plan.start || t.due > end,
   );
-  const done = tasks.filter((t) => t.status === 3).length;
+  const done = allTasks.filter((t) => t.status === 3).length;
   function item(t: Task) {
     return (
       <div className="scheduleRow" key={t.id}>
@@ -456,7 +458,10 @@ export function RouteView({
           onClick={() => open(t)}
         >
           {t.title}
-          <small>{t.body}</small>
+          <small>
+            {t.estimate > 0 ? "预计 " + t.estimate + " 分钟 · " : ""}
+            {t.body}
+          </small>
         </button>
       </div>
     );
@@ -467,19 +472,40 @@ export function RouteView({
         <b>{plan.goal}</b>
         <div>
           {plan.start} 至 {end} · 每天 {plan.minutes} 分钟 · 已完成 {done}/
-          {tasks.length}
+          {allTasks.length}
+          {tasks.length !== allTasks.length &&
+            " · 已筛选 " + tasks.length + " 项"}
         </div>
+      </div>
+      <div className="dayProgress">
+        <div>
+          <i style={{ width: (100 * done) / (allTasks.length || 1) + "%" }} />
+        </div>
+        <small>{Math.round((100 * done) / (allTasks.length || 1))}%</small>
       </div>
       <WeekNav count={plan.days} pos={pos} move={move} start={plan.start} />
       {Array.from({ length: Math.min(7, plan.days - pos) }, (_, i) => {
         const date = shift(plan.start, pos + i);
         const list = tasks.filter((t) => t.due === date);
+        const planned = allTasks.filter((t) => t.due === date);
+        const left = planned.filter((t) => t.status !== 3);
+        const remaining = left.reduce(
+          (total, t) => total + (t.estimate || 25),
+          0,
+        );
         return (
           <div key={date} className="planBlock">
             <h3>
               第 {pos + i + 1} 天{" "}
               <small>
                 {date} {date === today ? "· 今天" : ""}
+              </small>
+              <small className="remainingEffort">
+                {!planned.length
+                  ? "未安排"
+                  : !left.length
+                    ? "已完成"
+                    : "余约 " + remaining + " 分钟"}
               </small>
               <button
                 aria-label={"添加到" + date}

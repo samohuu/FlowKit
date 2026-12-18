@@ -5,6 +5,7 @@
     "dev": "next dev --webpack -H 127.0.0.1 -p 3100",
     "build": "next build --webpack",
     "start": "next start -H 127.0.0.1 -p 3100",
+    "test:browser": "node tests/verify.mjs --browser",
     "verify": "npm run build && npm run check && node tests/verify.mjs",
     "check": "tsc --noEmit",
     "test": "node --test tests/tasks.test.mjs"
@@ -21,5 +22,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

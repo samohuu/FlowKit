@@ -58,7 +58,9 @@ function write(
     if (
       t.id &&
       !sql
-        .prepare("SELECT id FROM tasks WHERE id=? AND version=?")
+        .prepare(
+          "SELECT id FROM tasks WHERE id=? AND version=? AND project IN (SELECT id FROM projects WHERE archived=0)",
+        )
         .get(t.id, t.version)
     ) {
       sql.exec("ROLLBACK");
@@ -69,6 +71,10 @@ function write(
     } else if (t.action === "save") {
       if (
         !valid(t.title, 80) ||
+        (t.estimate !== undefined &&
+          (!Number.isInteger(t.estimate) ||
+            t.estimate < 0 ||
+            t.estimate > 480)) ||
         typeof t.body !== "string" ||
         t.body.length > 2000 ||
         !index(t.status, states) ||
@@ -76,7 +82,9 @@ function write(
         !index(t.priority, levels) ||
         ![0, 1, 2].includes(t.cover) ||
         !Number.isSafeInteger(t.project) ||
-        !sql.prepare("SELECT id FROM projects WHERE id=?").get(t.project) ||
+        !sql
+          .prepare("SELECT id FROM projects WHERE id=? AND archived=0")
+          .get(t.project) ||
         typeof t.due !== "string" ||
         (t.due && !validDate(t.due)) ||
         typeof t.note !== "string" ||
@@ -95,18 +103,19 @@ function write(
         t.due,
         t.cover,
         t.project,
+        t.estimate ?? 0,
       ];
       const id =
         t.id ||
         sql
           .prepare(
-            "INSERT INTO tasks(title,body,owner,tag,status,priority,due,cover,project) VALUES(?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO tasks(title,body,owner,tag,status,priority,due,cover,project,estimate) VALUES(?,?,?,?,?,?,?,?,?,?)",
           )
           .run(...fields).lastInsertRowid;
       if (t.id)
         sql
           .prepare(
-            "UPDATE tasks SET title=?,body=?,owner=?,tag=?,status=?,priority=?,due=?,cover=?,project=?,version=version+1 WHERE id=?",
+            "UPDATE tasks SET title=?,body=?,owner=?,tag=?,status=?,priority=?,due=?,cover=?,project=?,estimate=?,version=version+1 WHERE id=?",
           )
           .run(...fields, id);
       if (t.note.trim())

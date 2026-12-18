@@ -18,6 +18,7 @@ import {
   NotebookPen,
   ArrowUpRight,
   Activity,
+  Sparkles,
 } from "lucide-react";
 import { type Data, type Task, levels } from "./model";
 import {
@@ -410,6 +411,7 @@ export function Notes({
   );
 }
 type PlanProps = Props & {
+  onPlan: () => void;
   data: Data;
   now: number;
   user: string;
@@ -456,6 +458,13 @@ export function Plan(props: PlanProps) {
   const today = data.tasks.filter((t) => t.due === j.today);
   const completed = today.filter((t) => t.status === 3).length;
   const hour = (new Date(now).getUTCHours() + 8) % 24;
+  const goalProjects = data.plans
+    .map((p) => ({
+      ...p,
+      name: data.projects.find((x) => x.id === p.project)?.name,
+      list: data.tasks.filter((t) => t.project === p.project),
+    }))
+    .reverse();
   function row(t: Task, late = false) {
     return (
       <div className="scheduleRow" key={t.id}>
@@ -480,10 +489,7 @@ export function Plan(props: PlanProps) {
           {t.title}
           <small>
             {data.projects.find((p) => p.id === t.project)?.name}
-            {data.plans.some((p) => p.project === t.project) &&
-            t.body.startsWith("预计 ")
-              ? " · " + t.body.split(" · ")[0]
-              : ""}
+            {t.estimate > 0 ? " · 预计 " + t.estimate + " 分钟" : ""}
             {late ? " · " + shortDay(t.due) + " 到期" : ""}
           </small>
         </button>
@@ -645,7 +651,20 @@ export function Plan(props: PlanProps) {
               </div>
             )}
             {planned.map((t) => row(t))}
-            {!planned.length && <div className="quiet">这一天还没有安排</div>}
+            {!data.tasks.length && !calendar ? (
+              <div className="firstGoal">
+                <strong>想在接下来一个月完成什么？</strong>
+                <p>
+                  试试“30 天内找到一份开发实习，每天 2
+                  小时”。预览每天的步骤，再决定是否加入日历。
+                </p>
+                <button className="primary" onClick={props.onPlan}>
+                  <Sparkles /> 输入目标，生成每日计划
+                </button>
+              </div>
+            ) : (
+              !planned.length && <div className="quiet">这一天还没有安排</div>
+            )}
             <button className="quick" onClick={() => open(undefined, 0, day)}>
               <SlidersHorizontal />
               详细添加任务
@@ -661,6 +680,50 @@ export function Plan(props: PlanProps) {
         <div className="stack">
           <Focus {...props} />
           <Checks {...props} />
+          {goalProjects.length > 0 && (
+            <div className="panel">
+              <div className="panelTop">
+                <Activity />
+                目标进度
+              </div>
+              {goalProjects.map((p) => {
+                const complete = p.list.filter((t) => t.status === 3).length,
+                  late = p.list.filter(
+                    (t) => t.due && t.due < j.today && t.status !== 3,
+                  ).length;
+                return (
+                  <button
+                    key={p.project}
+                    className="goalMeter"
+                    onClick={() => choose(p.project)}
+                  >
+                    <b>
+                      {p.name}
+                      <ArrowUpRight />
+                    </b>
+                    <div className="dayProgress">
+                      <div>
+                        <i
+                          style={{
+                            width:
+                              (complete * 100) / (p.list.length || 1) + "%",
+                          }}
+                        />
+                      </div>
+                      <small>
+                        {complete}/{p.list.length} 项
+                      </small>
+                    </div>
+                    {late > 0 && (
+                      <small className="danger">
+                        {late} 项逾期 · 可调整排期
+                      </small>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </>
