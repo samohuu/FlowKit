@@ -1,5 +1,5 @@
 import { Assist } from "./goals";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   BookOpen,
   Check,
@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   Plus,
+  SlidersHorizontal,
   RotateCcw,
   Timer,
   Trash2,
@@ -20,6 +21,8 @@ import {
 } from "lucide-react";
 import { type Data, type Task, levels } from "./model";
 import {
+  timerText,
+  remainingSeconds,
   type Journal,
   type Update,
   durations,
@@ -31,20 +34,32 @@ import {
 const weekdays = "一二三四五六日";
 const dayName = (s: string) =>
   Number(s.slice(5, 7)) + "月" + Number(s.slice(8)) + "日";
-const pad = (n: number) => String(n).padStart(2, "0");
+
 type Props = { journal: Journal; sync: Update; pending: boolean };
-function Focus({ journal: j, sync, now, pending }: Props & { now: number }) {
+function Focus({
+  journal: j,
+  sync,
+  now,
+  pending,
+  data,
+}: Props & { now: number; data: Data }) {
   const t = j.timer,
     running = !!t.end,
     active = running || !!t.remaining;
   const [duration, set] = useState(t.duration);
+  const [assigned, select] = useState<number | null>(null);
+  const task = active
+    ? t.task
+    : data.tasks.some((item) => item.id === assigned && item.status !== 3)
+      ? assigned
+      : null;
+  const options = data.tasks
+    .filter((item) => item.status !== 3 || item.id === task)
+    .sort((a, b) => Number(b.due === j.today) - Number(a.due === j.today));
   const mins = active ? t.duration : duration;
-  const seconds = Math.max(
-    0,
-    Math.ceil((running ? t.end - now : t.remaining || mins * 60000) / 1000),
-  );
+  const seconds = active ? remainingSeconds(t, now) : mins * 60;
   const send = (mode: string) =>
-    sync({ action: "timer", revision: t.revision, mode, duration: mins });
+    sync({ action: "timer", revision: t.revision, mode, duration: mins, task });
   return (
     <div className="panel focus">
       <div className="panelTop">
@@ -73,12 +88,24 @@ function Focus({ journal: j, sync, now, pending }: Props & { now: number }) {
         }}
       >
         <div>
-          <strong>
-            {pad(Math.floor(seconds / 60))}:{pad(seconds % 60)}
-          </strong>
+          <strong>{timerText(seconds)}</strong>
           <small>{running ? "专注中" : active ? "已暂停" : "准备专注"}</small>
         </div>
       </div>
+      <select
+        aria-label="关联任务"
+        className="focusTarget"
+        disabled={active}
+        value={task ?? ""}
+        onChange={(e) => select(Number(e.target.value) || null)}
+      >
+        <option value="">自由专注 · 不关联任务</option>
+        {options.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.title}
+          </option>
+        ))}
+      </select>
       <div className="controls">
         <button
           disabled={pending}
@@ -91,7 +118,9 @@ function Focus({ journal: j, sync, now, pending }: Props & { now: number }) {
         <button
           aria-label="重置计时"
           disabled={pending || !active}
-          onClick={() => send("reset")}
+          onClick={() =>
+            confirm("重置会放弃本轮进度，继续吗？") && send("reset")
+          }
         >
           <RotateCcw />
         </button>
@@ -226,9 +255,33 @@ export function Habits({ journal: j, sync, pending }: Props) {
     </div>
   );
 }
-export function Notes({ journal: j, sync, pending }: Props) {
+export function Notes({
+  journal: j,
+  sync,
+  pending,
+  visible,
+  guard,
+}: Props & { visible: boolean; guard: { current: boolean } }) {
   const [query, search] = useState(""),
     [draft, set] = useState<Journal["notes"][number] | null>(null);
+  const saved = j.notes.find((n) => n.id === draft?.id);
+  const conflict = !!draft?.id && draft.version !== saved?.version;
+  const dirty =
+    !!draft &&
+    (draft.title !== (saved?.title ?? "") ||
+      draft.body !== (saved?.body ?? ""));
+  useEffect(() => {
+    guard.current = dirty;
+    if (!dirty) return;
+    function beforeLeave(event: BeforeUnloadEvent) {
+      if (!guard.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", beforeLeave);
+    return () => window.removeEventListener("beforeunload", beforeLeave);
+  }, [dirty, guard]);
+  if (!visible) return null;
   const matches = j.notes.filter((n) =>
     (n.title + " " + n.body).toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -251,6 +304,7 @@ export function Notes({ journal: j, sync, pending }: Props) {
         }}
       >
         <input
+          disabled={pending}
           placeholder="笔记标题"
           required
           maxLength={80}
@@ -258,13 +312,21 @@ export function Notes({ journal: j, sync, pending }: Props) {
           onChange={(e) => set({ ...draft, title: e.target.value })}
         />
         <textarea
+          disabled={pending}
           placeholder="记录想法、学习笔记或收藏的网址…"
           maxLength={20000}
           value={draft.body}
           onChange={(e) => set({ ...draft, body: e.target.value })}
         />
+        <small role="status">
+          {conflict
+            ? "原笔记已更新或删除。可以将当前内容另存一份。"
+            : dirty
+              ? "内容尚未保存，切换栏目会保留草稿。"
+              : draft.body.length + " 字"}
+        </small>
         <div className="controls">
-          {!!draft.id && (
+          {!!draft.id && !conflict && (
             <button
               disabled={pending}
               className="danger"
@@ -284,12 +346,28 @@ export function Notes({ journal: j, sync, pending }: Props) {
               删除
             </button>
           )}
-          <button type="button" onClick={() => set(null)}>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              (!dirty || confirm("放弃未保存的修改？")) && set(null)
+            }
+          >
             取消
           </button>
-          <button disabled={pending} className="primary">
-            保存笔记
-          </button>
+          {conflict ? (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => set({ ...draft, id: 0, version: 0 })}
+            >
+              另存为新笔记
+            </button>
+          ) : (
+            <button disabled={pending} className="primary">
+              保存笔记
+            </button>
+          )}
         </div>
       </form>
     );
@@ -338,6 +416,12 @@ type PlanProps = Props & {
   choose: (id: number) => void;
   open: (t?: Task, status?: number, due?: string) => void;
   save: (t: Task) => void;
+  busy: boolean;
+  quick: string;
+  setQuick: (s: string) => void;
+  quickProject: number;
+  selectQuick: (id: number) => void;
+  add: (day: string) => void;
   calendar: boolean;
 };
 export function Plan(props: PlanProps) {
@@ -351,6 +435,13 @@ export function Plan(props: PlanProps) {
   const days = calendar
     ? Array.from({ length: 42 }, (_, i) => shift(month, i - weekday(month)))
     : week(day);
+  const counts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const task of data.tasks)
+      if (task.status !== 3 && task.due)
+        counts.set(task.due, (counts.get(task.due) ?? 0) + 1);
+    return counts;
+  }, [data.tasks]);
   const planned = data.tasks
     .filter((t) => t.due === day)
     .sort(
@@ -358,6 +449,7 @@ export function Plan(props: PlanProps) {
         Number(a.status === 3) - Number(b.status === 3) ||
         b.priority - a.priority,
     );
+  const left = planned.filter((t) => t.status !== 3).length;
   const overdue = data.tasks
     .filter((t) => t.status !== 3 && t.due && t.due < j.today)
     .sort((a, b) => a.due.localeCompare(b.due));
@@ -370,6 +462,7 @@ export function Plan(props: PlanProps) {
         <button
           aria-label={(t.status === 3 ? "重新打开" : "完成") + t.title}
           aria-pressed={t.status === 3}
+          disabled={props.busy}
           onClick={() => save({ ...t, status: t.status === 3 ? 0 : 3 })}
         >
           {t.status === 3 ? (
@@ -473,14 +566,13 @@ export function Plan(props: PlanProps) {
               {calendar &&
                 Array.from(weekdays, (x) => <small key={x}>{x}</small>)}
               {days.map((d, i) => {
-                const count = data.tasks.filter(
-                  (t) => t.due === d && t.status !== 3,
-                ).length;
+                const count = counts.get(d) ?? 0;
                 return (
                   <button
                     key={d}
                     title={d + " · " + count + " 项未完成"}
                     aria-label={d}
+                    aria-pressed={d === day}
                     className={
                       (d === day ? "chosen " : "") +
                       (d === j.today ? "today " : "") +
@@ -502,11 +594,57 @@ export function Plan(props: PlanProps) {
                 {dayName(day)} · {planned.length} 项任务
               </h3>
             )}
+            <form
+              className="capture"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!props.busy && props.quick.trim()) props.add(day);
+              }}
+            >
+              <input
+                aria-label="快速添加任务"
+                placeholder="输入任务，按回车添加"
+                value={props.quick}
+                onChange={(e) => props.setQuick(e.target.value)}
+                readOnly={props.busy}
+                maxLength={80}
+              />
+              <select
+                aria-label="快速添加到项目"
+                value={props.quickProject}
+                onChange={(e) => props.selectQuick(+e.target.value)}
+              >
+                {data.projects.map((p) => (
+                  <option value={p.id} key={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                aria-label="确认快速添加"
+                disabled={props.busy || !props.quick.trim()}
+              >
+                <Plus />
+              </button>
+            </form>
+            {!!planned.length && (
+              <div className="dayProgress">
+                <div>
+                  <i
+                    style={{
+                      width:
+                        (100 * (planned.length - left)) / planned.length + "%",
+                    }}
+                  />
+                </div>
+                <small>{left ? "剩余 " + left + " 项" : "全部完成"}</small>
+              </div>
+            )}
             {planned.map((t) => row(t))}
             {!planned.length && <div className="quiet">这一天还没有安排</div>}
             <button className="quick" onClick={() => open(undefined, 0, day)}>
-              <Plus />
-              添加任务
+              <SlidersHorizontal />
+              详细添加任务
             </button>
           </div>
           {!calendar && !!overdue.length && (
@@ -547,6 +685,15 @@ export function Review({
     (a, h) => a + h.days.filter((d) => days.includes(d)).length,
     0,
   );
+  const byTask = new Map<number | null, number>();
+  for (const f of j.allocations)
+    if (days.includes(f.day))
+      byTask.set(f.task, (byTask.get(f.task) ?? 0) + f.minutes);
+  const ranking = Array.from(byTask, ([id, minutes]) => ({
+    id,
+    title: data.tasks.find((t) => t.id === id)?.title || "自由专注及已删除任务",
+    minutes,
+  })).sort((a, b) => b.minutes - a.minutes);
   const title = days[0] + " 至 " + days[6] + " 周报";
   const report =
     title +
@@ -605,6 +752,20 @@ export function Review({
           </div>
         ))}
       </div>
+      {ranking.length > 0 && (
+        <>
+          <h3>时间花在了哪里</h3>
+          {ranking.map((r) => (
+            <div className="allocation" key={r.id ?? "free"}>
+              <span>{r.title}</span>
+              <b>{r.minutes} 分钟</b>
+              <div>
+                <i style={{ width: (r.minutes * 100) / total + "%" }} />
+              </div>
+            </div>
+          ))}
+        </>
+      )}
       <h3>本周记录</h3>
       <div className="report">{report}</div>
       {j.ai && user !== "demo" && (
@@ -624,7 +785,14 @@ export function Review({
         href={
           "data:text/plain;charset=utf-8," +
           encodeURIComponent(
-            report + (summary.source === report ? "\n\n" + summary.text : ""),
+            report +
+              (ranking.length
+                ? "\n\n专注分布\n" +
+                  ranking
+                    .map((r) => r.title + " · " + r.minutes + " 分钟")
+                    .join("\n")
+                : "") +
+              (summary.source === report ? "\n\n" + summary.text : ""),
           )
         }
         download={title + ".txt"}

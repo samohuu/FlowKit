@@ -1,12 +1,14 @@
+import { join } from "node:path";
 import { initJournal } from "./journal";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import type { Data, Task } from "./model";
 
 export function db(workspace: string) {
-  mkdirSync("data", { recursive: true });
+  const dir = process.env.FLOW_DATA_DIR || "data";
+  mkdirSync(dir, { recursive: true });
   const sql = new DatabaseSync(
-    workspace === "demo" ? "data/flow.db" : "data/" + workspace + ".db",
+    join(dir, workspace === "demo" ? "flow.db" : workspace + ".db"),
   );
   sql.exec(`PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);

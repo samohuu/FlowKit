@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { cookies } from "next/headers";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
@@ -6,10 +7,12 @@ import { createHash, randomBytes } from "node:crypto";
 let accounts: DatabaseSync;
 export function authDB() {
   if (accounts) return accounts;
-  mkdirSync("data", { recursive: true });
-  accounts = new DatabaseSync("data/accounts.db");
+  const dir = process.env.FLOW_DATA_DIR || "data";
+  mkdirSync(dir, { recursive: true });
+  accounts = new DatabaseSync(join(dir, "accounts.db"));
   accounts.exec(`PRAGMA busy_timeout=3000;
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,hash TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS attempts(bucket TEXT PRIMARY KEY,expires INTEGER NOT NULL,hits INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,workspace TEXT NOT NULL,expires INTEGER NOT NULL);`);
   return accounts;
 }
@@ -51,4 +54,24 @@ export async function switchSession(id?: string) {
     maxAge,
     secure: process.env.COOKIE_SECURE === "true",
   });
+}
+
+// Limit expensive password checks per address, and cap total traffic on this local instance.
+export function reserveAttempt(action: "register" | "login", email: string) {
+  const sql = authDB(),
+    now = Date.now(),
+    key = digest(action + ":" + email);
+  sql.prepare("DELETE FROM attempts WHERE expires<=?").run(now);
+  const take = sql.prepare(
+    "INSERT INTO attempts VALUES(?,?,1) ON CONFLICT(bucket) DO UPDATE SET hits=hits+1 RETURNING hits,expires",
+  );
+  for (const [bucket, limit] of [
+    ["total", 60],
+    [key, 8],
+  ] as const) {
+    const row = take.get(bucket, now + 60000)!;
+    if (Number(row.hits) > limit)
+      return Math.ceil((Number(row.expires) - now) / 1000);
+  }
+  return 0;
 }

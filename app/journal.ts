@@ -8,8 +8,18 @@ export function initJournal(sql: DatabaseSync, demo: boolean) {
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='timer'",
       )
       .get()
-  )
+  ) {
+    if (
+      !sql
+        .prepare("SELECT 1 FROM pragma_table_info('timer') WHERE name='task'")
+        .get()
+    ) {
+      sql.exec(
+        "ALTER TABLE timer ADD COLUMN task INTEGER REFERENCES tasks(id) ON DELETE SET NULL;ALTER TABLE focus ADD COLUMN task INTEGER REFERENCES tasks(id) ON DELETE SET NULL;",
+      );
+    }
     return;
+  }
   sql.exec(`
  ALTER TABLE tasks ADD COLUMN finished TEXT;
  CREATE TRIGGER mark_done AFTER UPDATE OF status ON tasks WHEN old.status<>new.status BEGIN
@@ -19,9 +29,9 @@ export function initJournal(sql: DatabaseSync, demo: boolean) {
  CREATE TABLE habits(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE);
  CREATE TABLE checks(habit INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,day TEXT NOT NULL, PRIMARY KEY(habit,day));
  CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,body TEXT NOT NULL,updated INTEGER NOT NULL,version INTEGER DEFAULT 1);
- CREATE TABLE focus(day TEXT NOT NULL,minutes INTEGER NOT NULL);
- CREATE TABLE timer(id INTEGER PRIMARY KEY,duration INTEGER,end INTEGER,remaining INTEGER,revision INTEGER);
- INSERT INTO timer VALUES(1,25,0,0,0);
+ CREATE TABLE focus(day TEXT NOT NULL,minutes INTEGER NOT NULL,task INTEGER REFERENCES tasks(id) ON DELETE SET NULL);
+ CREATE TABLE timer(id INTEGER PRIMARY KEY,duration INTEGER,end INTEGER,remaining INTEGER,revision INTEGER,task INTEGER REFERENCES tasks(id) ON DELETE SET NULL);
+ INSERT INTO timer VALUES(1,25,0,0,0,NULL);
  INSERT INTO habits(name) VALUES ('阅读 20 分钟'),('运动 30 分钟'),('写一篇日记');`);
   if (!demo) return;
   const projects = ["学习计划", "求职准备", "日常生活"].map((name) => {
@@ -49,15 +59,21 @@ export function initJournal(sql: DatabaseSync, demo: boolean) {
 type Timer = Journal["timer"];
 function timer(sql: DatabaseSync) {
   return sql
-    .prepare("SELECT duration,end,remaining,revision FROM timer WHERE id=1")
+    .prepare(
+      "SELECT duration,end,remaining,revision,task FROM timer WHERE id=1",
+    )
     .get() as Timer;
 }
 // Call inside a write transaction. Only one request can settle a finished interval.
 export function settle(sql: DatabaseSync, now: number) {
   const t = timer(sql);
   if (t.end && t.end <= now) {
-    sql.prepare("INSERT INTO focus VALUES(?,?)").run(dayKey(t.end), t.duration);
-    sql.exec("UPDATE timer SET end=0,remaining=0,revision=revision+1");
+    sql
+      .prepare("INSERT INTO focus(day,minutes,task) VALUES(?,?,?)")
+      .run(dayKey(t.end), t.duration, t.task);
+    sql.exec(
+      "UPDATE timer SET end=0,remaining=0,task=NULL,revision=revision+1",
+    );
   }
 }
 export function snapshot(sql: DatabaseSync, now: number): Journal {
@@ -80,10 +96,22 @@ export function snapshot(sql: DatabaseSync, now: number): Journal {
       })),
     notes: sql
       .prepare("SELECT * FROM notes ORDER BY updated DESC")
-      .all() as Journal["notes"],
+      .all()
+      .map((row) => ({ ...row })) as Journal["notes"],
     focus: sql
       .prepare("SELECT day,sum(minutes) minutes FROM focus GROUP BY day")
-      .all() as Journal["focus"],
+      .all()
+      .map((row) => ({ ...row })) as Journal["focus"],
+    allocations: sql
+      .prepare(
+        "SELECT day,task,sum(minutes) minutes FROM focus GROUP BY day,task",
+      )
+      .all()
+      .map((row) => ({
+        day: String(row.day),
+        task: row.task == null ? null : Number(row.task),
+        minutes: Number(row.minutes),
+      })),
     timer: { ...timer(sql) },
   };
 }
@@ -170,18 +198,27 @@ export function change(
         int(v.duration) &&
         durations.includes(v.duration)
       ) {
+        const task = t.remaining ? t.task : (v.task ?? null);
+        if (
+          task !== null &&
+          (!int(task) ||
+            !sql.prepare("SELECT id FROM tasks WHERE id=?").get(task))
+        )
+          return invalid;
         const duration = t.remaining ? t.duration : v.duration;
         sql
           .prepare(
-            "UPDATE timer SET duration=?,end=?,remaining=0,revision=revision+1",
+            "UPDATE timer SET duration=?,end=?,remaining=0,task=?,revision=revision+1",
           )
-          .run(duration, now + (t.remaining || duration * 60000));
+          .run(duration, now + (t.remaining || duration * 60000), task);
       } else if (v.mode === "pause" && t.end)
         sql
           .prepare("UPDATE timer SET remaining=?,end=0,revision=revision+1")
           .run(t.end - now);
       else if (v.mode === "reset")
-        sql.exec("UPDATE timer SET end=0,remaining=0,revision=revision+1");
+        sql.exec(
+          "UPDATE timer SET end=0,remaining=0,task=NULL,revision=revision+1",
+        );
       else return invalid;
       break;
     }

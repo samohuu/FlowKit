@@ -13,7 +13,10 @@ export function useJournal(
   const loading = useRef(false),
     offset = useRef<number | null>(null);
   async function sync(changes?: Changes) {
-    if (loading.current) return false;
+    if (loading.current) {
+      if (changes) warn("正在同步，请稍后重试");
+      return false;
+    }
     loading.current = true;
     if (changes) {
       lock(true);
@@ -40,6 +43,7 @@ export function useJournal(
       tick(result.journal.now);
       if (result.data) setData(result.data);
       if (!res.ok) warn(result.message);
+      else if (!changes) warn("");
       return res.ok;
     } catch {
       warn("同步失败，请检查连接并重试");
@@ -55,7 +59,11 @@ export function useJournal(
     };
     const interval = setInterval(() => {
       const clock = Date.now() + (offset.current ?? 0);
-      tick(clock);
+      if (
+        journal.timer.end ||
+        Math.floor(clock / 60000) !== Math.floor((clock - 1000) / 60000)
+      )
+        tick(clock);
       if (
         (journal.timer.end && journal.timer.end <= clock) ||
         dayKey(clock) !== journal.today

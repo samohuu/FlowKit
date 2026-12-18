@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { authDB, switchSession } from "../../auth";
+import { authDB, switchSession, reserveAttempt } from "../../auth";
 const derive = promisify(scrypt);
 export async function POST(req: Request) {
   const fail = (message: string, status = 400) =>
@@ -24,6 +24,13 @@ export async function POST(req: Request) {
     password.length > 128
   )
     return fail("密码长度应为 8 至 128 位");
+  if (action !== "register" && action !== "login") return fail("无效操作");
+  const wait = reserveAttempt(action, email);
+  if (wait)
+    return Response.json(
+      { message: "请求过于频繁，请在 " + wait + " 秒后重试" },
+      { status: 429, headers: { "Retry-After": String(wait) } },
+    );
   const sql = authDB();
   let id: string;
   if (action === "register") {

@@ -1,8 +1,8 @@
 "use client";
 import { Plan, Habits, Notes, Review } from "./planner";
 import { useJournal } from "./use-journal";
-import type { Journal } from "./personal";
-import { Sun, Flame, BookOpen, Sparkles } from "lucide-react";
+import { timerText, remainingSeconds, type Journal } from "./personal";
+import { Timer, Sun, Flame, BookOpen, Sparkles } from "lucide-react";
 import { Goals } from "./goals";
 
 import { useState, useRef, useEffect } from "react";
@@ -48,6 +48,7 @@ export default function Board({
   user: { id: string; name: string };
 }) {
   const people = [user.name];
+  const noteGuard = useRef(false);
   const [goals, setGoals] = useState(false);
   const pages = [
     "全部任务",
@@ -84,6 +85,30 @@ export default function Board({
     search = useRef<HTMLInputElement>(null);
   const tools = useJournal(initialJournal, user.id, setData);
   const { journal, sync } = tools;
+  const [quick, setQuick] = useState("");
+  const [quickProject, selectQuick] = useState(
+    initial.projects.find((p) => p.name === "学习计划")?.id ??
+      initial.projects[0].id,
+  );
+  const [completion, announce] = useState("");
+  const lastTimer = useRef(journal.timer);
+  useEffect(() => {
+    const last = lastTimer.current;
+    if (
+      last.end &&
+      last.end <= journal.now &&
+      !journal.timer.end &&
+      !journal.timer.remaining
+    ) {
+      announce("已完成 " + last.duration + " 分钟专注");
+    }
+    lastTimer.current = journal.timer;
+  }, [journal]);
+  useEffect(() => {
+    if (!completion) return;
+    const timeout = setTimeout(() => announce(""), 7000);
+    return () => clearTimeout(timeout);
+  }, [completion]);
   const current = data.projects.find((p) => p.id === project);
   const scope = data.tasks.filter((t) =>
     project > 0 ? t.project === project : true,
@@ -118,30 +143,27 @@ export default function Board({
     setCreating(false);
     setMessage("");
   }
+  function createTask(status: number, due: string): Task {
+    return {
+      id: 0,
+      version: 0,
+      project: project > 0 ? project : quickProject,
+      status,
+      title: "",
+      body: "",
+      tag: 6,
+      priority: 1,
+      due,
+      cover: 0,
+      comments: [],
+    };
+  }
   function open(
     t?: Task,
     status = 0,
     due = project === -1 || project === -2 ? journal.today : "",
   ) {
-    setDraft(
-      t ?? {
-        id: 0,
-        version: 0,
-        project:
-          project > 0
-            ? project
-            : (data.projects.find((p) => p.name === "学习计划")?.id ??
-              data.projects[0].id),
-        status,
-        title: "",
-        body: "",
-        tag: 6,
-        priority: 1,
-        due,
-        cover: 0,
-        comments: [],
-      },
-    );
+    setDraft(t ?? createTask(status, due));
     setNote("");
     setMessage("");
     dialog.current?.showModal();
@@ -156,7 +178,7 @@ export default function Board({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  async function send(action: string, t?: Task) {
+  async function send(action: string, t?: Task, quickAdd = false) {
     if (busy) return;
     setBusy(true);
     setMessage("");
@@ -185,12 +207,15 @@ export default function Board({
             return;
           }
           setData(snapshot);
-          close();
         }
         setMessage(result.message);
         return;
       }
       setData(result);
+      if (quickAdd) {
+        setQuick("");
+        return;
+      }
       close();
       if (result.created) choose(result.created);
       else if (t && !t.id) {
@@ -312,6 +337,11 @@ export default function Board({
           <button
             className="logout"
             onClick={async () => {
+              if (
+                noteGuard.current &&
+                !confirm("笔记尚未保存，放弃修改并退出？")
+              )
+                return;
               try {
                 const res = await fetch("/api/auth", {
                   method: "POST",
@@ -319,6 +349,7 @@ export default function Board({
                   body: JSON.stringify({ action: "logout" }),
                 });
                 if (res.ok) {
+                  noteGuard.current = false;
                   location.reload();
                   return;
                 }
@@ -337,7 +368,27 @@ export default function Board({
           </button>
           <span>个人空间</span>
           <ChevronRight size={14} />
-          {current?.name || pages[-project]}
+          <strong className="pageName">
+            {current?.name || pages[-project]}
+          </strong>
+          {(journal.timer.end > 0 || journal.timer.remaining > 0) && (
+            <button
+              className="liveTimer"
+              onClick={() => {
+                if (project !== -1 && project !== -2) choose(-1);
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector(".focus")
+                    ?.scrollIntoView({ block: "center" }),
+                );
+              }}
+              aria-label="回到专注计时"
+            >
+              <Timer />
+              {journal.timer.remaining ? <small>暂停</small> : null}
+              {timerText(remainingSeconds(journal.timer, tools.now))}
+            </button>
+          )}
           <label className="search">
             <Search size={17} />
             <input
@@ -373,6 +424,18 @@ export default function Board({
             </p>
           )}
           {!draft && !creating && warn}
+          {completion && (
+            <button
+              className="focusNotice"
+              role="status"
+              onClick={() => announce("")}
+            >
+              {completion} <X />
+            </button>
+          )}
+          <div hidden={project !== -4}>
+            <Notes guard={noteGuard} {...tools} visible={project === -4} />
+          </div>
           {project === -1 || project === -2 ? (
             <Plan
               key={project}
@@ -383,12 +446,22 @@ export default function Board({
               data={data}
               open={open}
               save={(t) => send("save", t)}
+              busy={busy}
+              quick={quick}
+              setQuick={setQuick}
+              quickProject={quickProject}
+              selectQuick={selectQuick}
+              add={(day) =>
+                send(
+                  "save",
+                  { ...createTask(0, day), title: quick.trim() },
+                  true,
+                )
+              }
             />
           ) : project === -3 ? (
             <Habits {...tools} />
-          ) : project === -4 ? (
-            <Notes {...tools} />
-          ) : project === -5 ? (
+          ) : project === -4 ? null : project === -5 ? (
             <Review user={user.id} journal={journal} data={data} />
           ) : (
             <>
@@ -655,6 +728,20 @@ export default function Board({
             </>
           )}
           {warn}
+          {draft?.id &&
+          data.tasks.find((t) => t.id === draft.id)?.version !==
+            draft.version ? (
+            <button
+              type="button"
+              className="goals"
+              onClick={() => {
+                setDraft({ ...draft, id: 0, version: 0, comments: [] });
+                setMessage("");
+              }}
+            >
+              将当前修改另存为新任务
+            </button>
+          ) : null}
           <div className="row">
             {!!draft?.id && (
               <button
@@ -670,7 +757,17 @@ export default function Board({
                 删除
               </button>
             )}
-            <button className="primary" disabled={busy}>
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                !!(
+                  draft?.id &&
+                  data.tasks.find((t) => t.id === draft.id)?.version !==
+                    draft.version
+                )
+              }
+            >
               {creating ? "创建项目" : "保存任务"}
             </button>
           </div>

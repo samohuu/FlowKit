@@ -21,7 +21,14 @@ export type Journal = {
     version: number;
   }[];
   focus: { day: string; minutes: number }[];
-  timer: { duration: number; end: number; remaining: number; revision: number };
+  allocations: { day: string; task: number | null; minutes: number }[];
+  timer: {
+    task: number | null;
+    duration: number;
+    end: number;
+    remaining: number;
+    revision: number;
+  };
   today: string;
   now: number;
   ai: boolean;
@@ -29,3 +36,15 @@ export type Journal = {
 export type Changes = Record<string, unknown>;
 export type Update = (changes: Changes) => Promise<boolean>;
 export const durations = [1, 15, 25, 45, 60];
+
+export function timerText(seconds: number) {
+  return [Math.floor(seconds / 60), seconds % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+export function remainingSeconds(timer: Journal["timer"], now: number) {
+  return Math.max(
+    0,
+    Math.ceil((timer.end ? timer.end - now : timer.remaining) / 1000),
+  );
+}
