@@ -1,0 +1,636 @@
+import { Assist } from "./goals";
+import { useState } from "react";
+import {
+  BookOpen,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Flame,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Timer,
+  Trash2,
+  Sun,
+  NotebookPen,
+  ArrowUpRight,
+  Activity,
+} from "lucide-react";
+import { type Data, type Task, levels } from "./model";
+import {
+  type Journal,
+  type Update,
+  durations,
+  shortDay,
+  shift,
+  week,
+  weekday,
+} from "./personal";
+const weekdays = "一二三四五六日";
+const dayName = (s: string) =>
+  Number(s.slice(5, 7)) + "月" + Number(s.slice(8)) + "日";
+const pad = (n: number) => String(n).padStart(2, "0");
+type Props = { journal: Journal; sync: Update; pending: boolean };
+function Focus({ journal: j, sync, now, pending }: Props & { now: number }) {
+  const t = j.timer,
+    running = !!t.end,
+    active = running || !!t.remaining;
+  const [duration, set] = useState(t.duration);
+  const mins = active ? t.duration : duration;
+  const seconds = Math.max(
+    0,
+    Math.ceil((running ? t.end - now : t.remaining || mins * 60000) / 1000),
+  );
+  const send = (mode: string) =>
+    sync({ action: "timer", revision: t.revision, mode, duration: mins });
+  return (
+    <div className="panel focus">
+      <div className="panelTop">
+        <Timer />
+        专注计时
+        <select
+          aria-label="专注时长"
+          disabled={active}
+          value={mins}
+          onChange={(e) => set(+e.target.value)}
+        >
+          {durations.map((d) => (
+            <option key={d} value={d}>
+              {d} 分钟
+            </option>
+          ))}
+        </select>
+      </div>
+      <div
+        className="clock"
+        style={{
+          background:
+            "conic-gradient(var(--purple) " +
+            (1 - seconds / (mins * 60)) * 360 +
+            "deg,#e7e4fc 0)",
+        }}
+      >
+        <div>
+          <strong>
+            {pad(Math.floor(seconds / 60))}:{pad(seconds % 60)}
+          </strong>
+          <small>{running ? "专注中" : active ? "已暂停" : "准备专注"}</small>
+        </div>
+      </div>
+      <div className="controls">
+        <button
+          disabled={pending}
+          className="primary"
+          onClick={() => send(running ? "pause" : "start")}
+        >
+          {running ? <Pause /> : <Play fill="currentColor" />}
+          {running ? "暂停" : active ? "继续专注" : "开始专注"}
+        </button>
+        <button
+          aria-label="重置计时"
+          disabled={pending || !active}
+          onClick={() => send("reset")}
+        >
+          <RotateCcw />
+        </button>
+      </div>
+    </div>
+  );
+}
+function Checks({
+  journal: j,
+  sync,
+  pending,
+  choose,
+}: Props & { choose: (n: number) => void }) {
+  return (
+    <div className="panel">
+      <div className="panelTop">
+        <Flame />
+        今日习惯
+        <button onClick={() => choose(-3)}>
+          管理
+          <ArrowUpRight />
+        </button>
+      </div>
+      {!j.habits.length && (
+        <button className="quick" onClick={() => choose(-3)}>
+          添加习惯
+        </button>
+      )}
+      {j.habits.map((h) => {
+        const done = h.days.includes(j.today);
+        return (
+          <button
+            key={h.id}
+            className="habitItem"
+            disabled={pending}
+            aria-pressed={done}
+            onClick={() =>
+              sync({ action: "check", id: h.id, day: j.today, done: !done })
+            }
+          >
+            <span>{h.name}</span>
+            <small>
+              {week(j.today).filter((d) => h.days.includes(d)).length}/7 天
+            </small>
+            <i className={done ? "checked" : ""}>
+              <Check />
+            </i>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+export function Habits({ journal: j, sync, pending }: Props) {
+  const [name, setName] = useState(""),
+    [offset, set] = useState(0);
+  const days = week(shift(j.today, offset));
+  return (
+    <div className="panel roomy">
+      <form
+        className="inlineForm"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await sync({ action: "habit", name })) setName("");
+        }}
+      >
+        <input
+          placeholder="想坚持的新习惯"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          maxLength={32}
+        />
+        <button className="primary" disabled={pending}>
+          <Plus />
+          添加习惯
+        </button>
+      </form>
+      <div className="period">
+        <button aria-label="上周" onClick={() => set(offset - 7)}>
+          <ChevronLeft />
+        </button>
+        {shortDay(days[0])} – {shortDay(days[6])}
+        <button
+          aria-label="下周"
+          disabled={!offset}
+          onClick={() => set(offset + 7)}
+        >
+          <ChevronRight />
+        </button>
+      </div>
+      {j.habits.map((h) => (
+        <div key={h.id} className="habitRow">
+          <div className="panelTop">
+            {h.name}
+            <small>累计 {h.days.length} 天</small>
+            <button
+              aria-label={"删除" + h.name}
+              disabled={pending}
+              onClick={() =>
+                confirm("删除该习惯及所有打卡记录？") &&
+                sync({ action: "dropHabit", id: h.id })
+              }
+            >
+              <Trash2 />
+            </button>
+          </div>
+          <div className="days">
+            {days.map((d, i) => (
+              <button
+                className={h.days.includes(d) ? "chosen" : ""}
+                key={d}
+                aria-pressed={h.days.includes(d)}
+                aria-label={h.name + d}
+                disabled={pending || d > j.today}
+                onClick={() =>
+                  sync({
+                    action: "check",
+                    day: d,
+                    id: h.id,
+                    done: !h.days.includes(d),
+                  })
+                }
+              >
+                {weekdays[i]}
+                {h.days.includes(d) ? <Check /> : <b>{d.slice(8)}</b>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function Notes({ journal: j, sync, pending }: Props) {
+  const [query, search] = useState(""),
+    [draft, set] = useState<Journal["notes"][number] | null>(null);
+  const matches = j.notes.filter((n) =>
+    (n.title + " " + n.body).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  if (draft)
+    return (
+      <form
+        className="panel editor"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (
+            await sync({
+              action: "note",
+              id: draft.id,
+              revision: draft.version,
+              name: draft.title,
+              body: draft.body,
+            })
+          )
+            set(null);
+        }}
+      >
+        <input
+          placeholder="笔记标题"
+          required
+          maxLength={80}
+          value={draft.title}
+          onChange={(e) => set({ ...draft, title: e.target.value })}
+        />
+        <textarea
+          placeholder="记录想法、学习笔记或收藏的网址…"
+          maxLength={20000}
+          value={draft.body}
+          onChange={(e) => set({ ...draft, body: e.target.value })}
+        />
+        <div className="controls">
+          {!!draft.id && (
+            <button
+              disabled={pending}
+              className="danger"
+              type="button"
+              onClick={async () => {
+                if (
+                  confirm("删除这条笔记？") &&
+                  (await sync({
+                    action: "dropNote",
+                    id: draft.id,
+                    revision: draft.version,
+                  }))
+                )
+                  set(null);
+              }}
+            >
+              删除
+            </button>
+          )}
+          <button type="button" onClick={() => set(null)}>
+            取消
+          </button>
+          <button disabled={pending} className="primary">
+            保存笔记
+          </button>
+        </div>
+      </form>
+    );
+  return (
+    <>
+      <div className="inlineForm">
+        <input
+          className="noteFind"
+          placeholder="搜索标题和正文"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <button
+          className="primary"
+          onClick={() => {
+            search("");
+            set({ title: "", body: "", id: 0, version: 0, updated: 0 });
+          }}
+        >
+          <NotebookPen />
+          新建笔记
+        </button>
+      </div>
+      <div className="noteGrid">
+        {matches.map((n) => (
+          <button key={n.id} className="panel" onClick={() => set(n)}>
+            <BookOpen />
+            <strong>{n.title}</strong>
+            <span>{n.body.slice(0, 120)}</span>
+            <small>{new Date(n.updated).toLocaleDateString("zh-CN")}</small>
+          </button>
+        ))}
+      </div>
+      {!matches.length && (
+        <div className="quiet">
+          {query ? "没有匹配的笔记" : "还没有笔记，写下第一个想法吧。"}
+        </div>
+      )}
+    </>
+  );
+}
+type PlanProps = Props & {
+  data: Data;
+  now: number;
+  user: string;
+  choose: (id: number) => void;
+  open: (t?: Task, status?: number, due?: string) => void;
+  save: (t: Task) => void;
+  calendar: boolean;
+};
+export function Plan(props: PlanProps) {
+  const { journal: j, data, calendar, open, save, choose, now, user } = props;
+  const [selected, set] = useState("");
+  const day = selected || j.today;
+  const go = (d: string) => set(d === j.today ? "" : d);
+  const month = day.slice(0, 7) + "-01";
+  const move = (n: number) =>
+    go(shift(month, n < 0 ? -1 : 32).slice(0, 7) + "-01");
+  const days = calendar
+    ? Array.from({ length: 42 }, (_, i) => shift(month, i - weekday(month)))
+    : week(day);
+  const planned = data.tasks
+    .filter((t) => t.due === day)
+    .sort(
+      (a, b) =>
+        Number(a.status === 3) - Number(b.status === 3) ||
+        b.priority - a.priority,
+    );
+  const overdue = data.tasks
+    .filter((t) => t.status !== 3 && t.due && t.due < j.today)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const today = data.tasks.filter((t) => t.due === j.today);
+  const completed = today.filter((t) => t.status === 3).length;
+  const hour = (new Date(now).getUTCHours() + 8) % 24;
+  function row(t: Task, late = false) {
+    return (
+      <div className="scheduleRow" key={t.id}>
+        <button
+          aria-label={(t.status === 3 ? "重新打开" : "完成") + t.title}
+          aria-pressed={t.status === 3}
+          onClick={() => save({ ...t, status: t.status === 3 ? 0 : 3 })}
+        >
+          {t.status === 3 ? (
+            <i className="checked">
+              <Check />
+            </i>
+          ) : (
+            <Circle />
+          )}
+        </button>
+        <button
+          className={"taskText " + (t.status === 3 ? "strike" : "")}
+          onClick={() => open(t)}
+        >
+          {t.title}
+          <small>
+            {data.projects.find((p) => p.id === t.project)?.name}
+            {late ? " · " + shortDay(t.due) + " 到期" : ""}
+          </small>
+        </button>
+        {late ? (
+          <button
+            className="reschedule"
+            onClick={() => save({ ...t, due: j.today })}
+          >
+            移到今天
+          </button>
+        ) : (
+          <span className={"priority p" + t.priority}>
+            {levels[t.priority]}优先级
+          </span>
+        )}
+      </div>
+    );
+  }
+  return (
+    <>
+      {!calendar && (
+        <div className="welcome">
+          <div className="todayDate">
+            <Sun />
+            {dayName(j.today)} · 星期{weekdays[weekday(j.today)]}
+          </div>
+          <h1>
+            {hour < 6
+              ? "夜深了"
+              : hour < 12
+                ? "早上好"
+                : hour < 18
+                  ? "下午好"
+                  : "晚上好"}
+            ，{user}
+          </h1>
+          <div className="summary">
+            <span>
+              今日进度{" "}
+              <b>
+                {completed}/{today.length}
+              </b>
+            </span>
+            <span>
+              专注 <b>{j.focus.find((f) => f.day === j.today)?.minutes || 0}</b>{" "}
+              分钟
+            </span>
+            <span>
+              习惯{" "}
+              <b>
+                {j.habits.filter((h) => h.days.includes(j.today)).length}/
+                {j.habits.length}
+              </b>
+            </span>
+          </div>
+        </div>
+      )}
+      <div className="dashboard">
+        <div className="stack">
+          <div className="panel agenda">
+            <div className="panelTop">
+              {calendar
+                ? month.slice(0, 4) + " 年 " + Number(month.slice(5, 7)) + " 月"
+                : day === j.today
+                  ? "今日计划"
+                  : dayName(day) + "计划"}
+              <div className="period">
+                <button
+                  aria-label="上一页"
+                  onClick={() => (calendar ? move(-1) : go(shift(day, -7)))}
+                >
+                  <ChevronLeft />
+                </button>
+                <button onClick={() => go(j.today)}>今天</button>
+                <button
+                  aria-label="下一页"
+                  onClick={() => (calendar ? move(1) : go(shift(day, 7)))}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            </div>
+            <div className={"days " + (calendar ? "month" : "")}>
+              {calendar &&
+                Array.from(weekdays, (x) => <small key={x}>{x}</small>)}
+              {days.map((d, i) => {
+                const count = data.tasks.filter(
+                  (t) => t.due === d && t.status !== 3,
+                ).length;
+                return (
+                  <button
+                    key={d}
+                    title={d + " · " + count + " 项未完成"}
+                    aria-label={d}
+                    className={
+                      (d === day ? "chosen " : "") +
+                      (d === j.today ? "today " : "") +
+                      (calendar && !d.startsWith(month.slice(0, 7))
+                        ? "muted"
+                        : "")
+                    }
+                    onClick={() => go(d)}
+                  >
+                    {!calendar && weekdays[i]}
+                    <b>{Number(d.slice(8))}</b>
+                    <i className={count ? "dot" : ""} />
+                  </button>
+                );
+              })}
+            </div>
+            {calendar && (
+              <h3>
+                {dayName(day)} · {planned.length} 项任务
+              </h3>
+            )}
+            {planned.map((t) => row(t))}
+            {!planned.length && <div className="quiet">这一天还没有安排</div>}
+            <button className="quick" onClick={() => open(undefined, 0, day)}>
+              <Plus />
+              添加任务
+            </button>
+          </div>
+          {!calendar && !!overdue.length && (
+            <div className="panel">
+              <div className="panelTop">已逾期 · {overdue.length}</div>
+              {overdue.map((t) => row(t, true))}
+            </div>
+          )}
+        </div>
+        <div className="stack">
+          <Focus {...props} />
+          <Checks {...props} />
+        </div>
+      </div>
+    </>
+  );
+}
+export function Review({
+  journal: j,
+  data,
+  user,
+}: {
+  journal: Journal;
+  data: Data;
+  user: string;
+}) {
+  const [offset, set] = useState(0);
+  const [summary, write] = useState({ source: "", text: "" });
+  const days = week(shift(j.today, offset));
+  const finished = data.tasks.filter(
+    (t) => t.finished && days.includes(t.finished),
+  );
+  const values = days.map(
+    (d) => j.focus.find((f) => f.day === d)?.minutes || 0,
+  );
+  const total = values.reduce((a, b) => a + b, 0);
+  const checks = j.habits.reduce(
+    (a, h) => a + h.days.filter((d) => days.includes(d)).length,
+    0,
+  );
+  const title = days[0] + " 至 " + days[6] + " 周报";
+  const report =
+    title +
+    "\n完成 " +
+    finished.length +
+    " 项任务，专注 " +
+    total +
+    " 分钟，习惯打卡 " +
+    checks +
+    " 次。\n" +
+    finished.map((t) => "• " + t.title).join("\n");
+  return (
+    <div className="panel roomy">
+      <div className="panelTop">
+        <Activity />
+        每周回顾
+        <div className="period">
+          <button aria-label="上周" onClick={() => set(offset - 7)}>
+            <ChevronLeft />
+          </button>
+          {shortDay(days[0])} – {shortDay(days[6])}
+          <button
+            aria-label="下周"
+            disabled={!offset}
+            onClick={() => set(offset + 7)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+      <div className="metrics">
+        {[
+          ["完成任务", finished.length, "项"],
+          ["专注时间", total, "分钟"],
+          ["习惯打卡", checks, "次"],
+        ].map(([label, n, u]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <div>
+              <b>{n}</b> {u}
+            </div>
+          </div>
+        ))}
+      </div>
+      <h3>每日专注时长（分钟）</h3>
+      <div className="bars">
+        {values.map((v, i) => (
+          <div key={i}>
+            {v}
+            <i
+              style={{
+                height: Math.max(2, (110 * v) / Math.max(1, ...values)),
+              }}
+            />
+            {weekdays[i]}
+          </div>
+        ))}
+      </div>
+      <h3>本周记录</h3>
+      <div className="report">{report}</div>
+      {j.ai && user !== "demo" && (
+        <Assist
+          key={report}
+          mode="report"
+          user={user}
+          text={report}
+          onResult={(text) => write({ source: report, text })}
+        />
+      )}
+      {summary.source === report && (
+        <div className="report">{summary.text}</div>
+      )}
+      <a
+        className="download"
+        href={
+          "data:text/plain;charset=utf-8," +
+          encodeURIComponent(
+            report + (summary.source === report ? "\n\n" + summary.text : ""),
+          )
+        }
+        download={title + ".txt"}
+      >
+        下载周报
+      </a>
+    </div>
+  );
+}

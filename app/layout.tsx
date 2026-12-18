@@ -1,7 +1,8 @@
 import "./style.css";
+import "./personal.css";
 export const metadata = {
-  title: "FlowKit · 项目工作台",
-  description: "项目任务看板与进度追踪",
+  title: "FlowKit · 个人效率工作台",
+  description: "每日计划、专注计时与习惯记录",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,4 +1,10 @@
 "use client";
+import { Plan, Habits, Notes, Review } from "./planner";
+import { useJournal } from "./use-journal";
+import type { Journal } from "./personal";
+import { Sun, Flame, BookOpen, Sparkles } from "lucide-react";
+import { Goals } from "./goals";
+
 import { useState, useRef, useEffect } from "react";
 import {
   Layers,
@@ -16,16 +22,8 @@ import {
   Flag,
   X,
   Trash2,
-  FolderKanban,
 } from "lucide-react";
-import {
-  type Data,
-  type Task,
-  states,
-  tags,
-  people as defaults,
-  levels,
-} from "./model";
+import { type Data, type Task, states, tags, levels } from "./model";
 
 const views = ["看板", "列表", "统计"];
 const icons = [Columns3, List, ChartNoAxesColumn];
@@ -42,17 +40,36 @@ function Avatar({ id, people }: { id: number; people: string[] }) {
 }
 export default function Board({
   initial,
+  journal: initialJournal,
   user,
 }: {
   initial: Data;
+  journal: Journal;
   user: { id: string; name: string };
 }) {
-  const people = [user.name, ...defaults.slice(1)];
+  const people = [user.name];
+  const [goals, setGoals] = useState(false);
+  const pages = [
+    "全部任务",
+    "我的一天",
+    "计划日历",
+    "习惯打卡",
+    "我的笔记",
+    "每周回顾",
+  ];
+  const menu = [
+    Sun,
+    SquareCheckBig,
+    CalendarDays,
+    Flame,
+    BookOpen,
+    ChartNoAxesColumn,
+  ];
   const [data, setData] = useState(initial),
-    [project, setProject] = useState(1),
+    [project, setProject] = useState(-1),
     [view, setView] = useState(0);
   const [query, setQuery] = useState(""),
-    [owner, setOwner] = useState(-1),
+    [tagFilter, setTagFilter] = useState(-1),
     [priority, setPriority] = useState(-1);
   const [filter, setFilter] = useState(false),
     [side, setSide] = useState(false),
@@ -65,27 +82,30 @@ export default function Board({
     [message, setMessage] = useState("");
   const dialog = useRef<HTMLDialogElement>(null),
     search = useRef<HTMLInputElement>(null);
+  const tools = useJournal(initialJournal, user.id, setData);
+  const { journal, sync } = tools;
   const current = data.projects.find((p) => p.id === project);
   const scope = data.tasks.filter((t) =>
-    project ? t.project === project : t.owner === 0,
+    project > 0 ? t.project === project : true,
   );
   const tasks = scope.filter(
     (t) =>
-      (owner < 0 || t.owner === owner) &&
+      (tagFilter < 0 || t.tag === tagFilter) &&
       (priority < 0 || t.priority === priority) &&
-      [t.title, t.body, tags[t.tag], code(t.id), people[t.owner]]
+      [t.title, t.body, tags[t.tag], code(t.id)]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
   const groups = states.map((_, i) => tasks.filter((t) => t.status === i));
   function clear() {
-    setOwner(-1);
+    setTagFilter(-1);
     setPriority(-1);
     setQuery("");
     setFilter(false);
   }
   function choose(id: number) {
+    tools.warn("");
     setProject(id);
     clear();
     setView(0);
@@ -98,19 +118,26 @@ export default function Board({
     setCreating(false);
     setMessage("");
   }
-  function open(t?: Task, status = 0) {
+  function open(
+    t?: Task,
+    status = 0,
+    due = project === -1 || project === -2 ? journal.today : "",
+  ) {
     setDraft(
       t ?? {
         id: 0,
         version: 0,
-        project: project || 1,
+        project:
+          project > 0
+            ? project
+            : (data.projects.find((p) => p.name === "学习计划")?.id ??
+              data.projects[0].id),
         status,
         title: "",
         body: "",
-        tag: 0,
-        owner: 0,
+        tag: 6,
         priority: 1,
-        due: "",
+        due,
         cover: 0,
         comments: [],
       },
@@ -168,7 +195,7 @@ export default function Board({
       if (result.created) choose(result.created);
       else if (t && !t.id) {
         clear();
-        if (project === 0 && t.owner !== 0) choose(t.project);
+        if (project > 0 && project !== t.project) choose(t.project);
       }
     } catch {
       setMessage("保存失败，请检查服务后重试");
@@ -210,7 +237,6 @@ export default function Board({
               {t.comments.length}
             </>
           )}
-          <Avatar people={people} id={t.owner} />
         </div>
       </button>
     );
@@ -236,22 +262,23 @@ export default function Board({
           </i>
           FlowKit
         </div>
-        <h4>工作空间</h4>
-        <button
-          className={project ? "selected" : ""}
-          onClick={() => choose(project || 1)}
-        >
-          <FolderKanban />
-          项目空间
-        </button>
-        <button
-          className={!project ? "selected" : ""}
-          onClick={() => choose(0)}
-        >
-          <SquareCheckBig />
-          我的任务
-          <small>{data.tasks.filter((t) => t.owner === 0).length}</small>
-        </button>
+        <h4>个人空间</h4>
+        {[1, 0, 2, 3, 4, 5].map((num, i) => {
+          const Icon = menu[i];
+          return (
+            <button
+              key={num}
+              className={project === -num ? "selected" : ""}
+              onClick={() => choose(-num)}
+            >
+              <Icon />
+              {pages[num]}
+              {!num && (
+                <small>{data.tasks.filter((t) => t.status !== 3).length}</small>
+              )}
+            </button>
+          );
+        })}
         <h4>
           我的项目
           <button
@@ -308,9 +335,9 @@ export default function Board({
           <button aria-label="切换侧栏" onClick={() => setSide(!side)}>
             <PanelLeft />
           </button>
-          <span>工作空间</span>
+          <span>个人空间</span>
           <ChevronRight size={14} />
-          {project ? "项目空间" : "我的任务"}
+          {current?.name || pages[-project]}
           <label className="search">
             <Search size={17} />
             <input
@@ -318,137 +345,193 @@ export default function Board({
               type="search"
               placeholder="搜索任务"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                if (project < 0) choose(0);
+                setQuery(e.target.value);
+              }}
             />
             <kbd>Ctrl K</kbd>
           </label>
           <Avatar people={people} id={0} />
+          {project < 0 && project >= -2 && (
+            <button
+              className="goals"
+              onClick={() => {
+                tools.warn("");
+                setGoals(true);
+              }}
+            >
+              <Sparkles />
+              拆解目标
+            </button>
+          )}
         </header>
-        <section>
-          <div className="heading">
-            <h1>{current?.name || "我的任务"}</h1>
-            <div className="faces">
-              {people.map((_, i) => (
-                <Avatar people={people} key={i} id={i} />
-              ))}
-            </div>
-            <button className="primary" onClick={() => open()}>
-              <Plus />
-              新建任务
-            </button>
-          </div>
-          <div className="tabs">
-            {views.map((v, i) => {
-              const Icon = icons[i];
-              return (
-                <button
-                  key={v}
-                  className={view === i ? "on" : ""}
-                  onClick={() => setView(i)}
-                >
-                  <Icon />
-                  {v}
-                </button>
-              );
-            })}
-            <button className="filter" onClick={() => setFilter(!filter)}>
-              <SlidersHorizontal />
-              筛选{(owner >= 0 || priority >= 0) && " •"}
-            </button>
-          </div>
-          {filter && (
-            <div className="filters">
-              {[people, levels].map((arr, i) => (
-                <select
-                  key={i}
-                  aria-label={i ? "优先级" : "负责人"}
-                  value={i ? priority : owner}
-                  onChange={(e) =>
-                    (i ? setPriority : setOwner)(+e.target.value)
-                  }
-                >
-                  <option value="-1">{i ? "全部优先级" : "全部负责人"}</option>
-                  {arr.map((x, j) => (
-                    <option key={x} value={j}>
-                      {x}
-                    </option>
-                  ))}
-                </select>
-              ))}
-              <button onClick={clear}>清除</button>
-            </div>
+        <section className={project < 0 ? "personal" : ""}>
+          {tools.error && (
+            <p role="alert" onClick={() => tools.warn("")}>
+              {tools.error}
+            </p>
           )}
           {!draft && !creating && warn}
-          {!tasks.length && (
-            <div className="empty">
-              {scope.length ? (
-                <button onClick={clear}>没有匹配的任务，清除筛选</button>
-              ) : (
-                <button onClick={() => open()}>创建第一条任务</button>
-              )}
-            </div>
-          )}
-          {view === 0 ? (
-            <div className="board">
-              {groups.map((group, i) => (
-                <div
-                  className={"lane " + (hover === i ? "over" : "")}
-                  key={i}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setHover(i);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setHover(-1);
-                    const t = tasks.find(
-                      (x) =>
-                        x.id === Number(e.dataTransfer.getData("text/plain")),
-                    );
-                    if (t && t.status !== i) send("save", { ...t, status: i });
-                  }}
-                >
-                  <div className="laneTitle">
-                    <b style={{ background: colors[i] }} />
-                    {states[i]}
-                    <small>{group.length}</small>
-                    <button
-                      aria-label={"添加" + states[i] + "任务"}
-                      onClick={() => open(undefined, i)}
-                    >
-                      <Plus />
-                    </button>
-                  </div>
-                  {group.map(card)}
-                  <button className="add" onClick={() => open(undefined, i)}>
-                    <Plus />
-                    添加任务
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : view === 1 ? (
-            <div className="list">{tasks.map(card)}</div>
+          {project === -1 || project === -2 ? (
+            <Plan
+              key={project}
+              {...tools}
+              user={user.name}
+              choose={choose}
+              calendar={project === -2}
+              data={data}
+              open={open}
+              save={(t) => send("save", t)}
+            />
+          ) : project === -3 ? (
+            <Habits {...tools} />
+          ) : project === -4 ? (
+            <Notes {...tools} />
+          ) : project === -5 ? (
+            <Review user={user.id} journal={journal} data={data} />
           ) : (
-            <div className="stats">
-              <h2>任务进度 · 共 {tasks.length} 项</h2>
-              {groups.map((g, i) => (
-                <div key={i}>
-                  {states[i]} · {g.length} 项 (
-                  {Math.round((g.length * 100) / (tasks.length || 1))}%)
-                  <div className="track">
-                    <div
-                      style={{
-                        width: (g.length * 100) / (tasks.length || 1) + "%",
-                        background: colors[i],
-                      }}
-                    />
-                  </div>
+            <>
+              <div className="heading">
+                <h1>{current?.name || pages[0]}</h1>
+                <button className="primary" onClick={() => open()}>
+                  <Plus />
+                  新建任务
+                </button>
+              </div>
+              <div className="tabs">
+                {views.map((v, i) => {
+                  const Icon = icons[i];
+                  return (
+                    <button
+                      key={v}
+                      className={view === i ? "on" : ""}
+                      onClick={() => setView(i)}
+                    >
+                      <Icon />
+                      {v}
+                    </button>
+                  );
+                })}
+                <button className="filter" onClick={() => setFilter(!filter)}>
+                  <SlidersHorizontal />
+                  筛选{(tagFilter >= 0 || priority >= 0) && " •"}
+                </button>
+              </div>
+              {filter && (
+                <div className="filters">
+                  {[tags, levels].map((arr, i) => (
+                    <select
+                      key={i}
+                      aria-label={i ? "优先级" : "标签"}
+                      value={i ? priority : tagFilter}
+                      onChange={(e) =>
+                        (i ? setPriority : setTagFilter)(+e.target.value)
+                      }
+                    >
+                      <option value="-1">
+                        {i ? "全部优先级" : "全部标签"}
+                      </option>
+                      {arr.map((x, j) => (
+                        <option key={x} value={j}>
+                          {x}
+                        </option>
+                      ))}
+                    </select>
+                  ))}
+                  <button onClick={clear}>清除</button>
                 </div>
-              ))}
-            </div>
-          )}
+              )}
+
+              {!tasks.length && (
+                <div className="empty">
+                  {scope.length ? (
+                    <button onClick={clear}>没有匹配的任务，清除筛选</button>
+                  ) : (
+                    <button onClick={() => open()}>创建第一条任务</button>
+                  )}
+                </div>
+              )}
+              {view === 0 ? (
+                <div className="board">
+                  {groups.map((group, i) => (
+                    <div
+                      className={"lane " + (hover === i ? "over" : "")}
+                      key={i}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setHover(i);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setHover(-1);
+                        const t = tasks.find(
+                          (x) =>
+                            x.id ===
+                            Number(e.dataTransfer.getData("text/plain")),
+                        );
+                        if (t && t.status !== i)
+                          send("save", { ...t, status: i });
+                      }}
+                    >
+                      <div className="laneTitle">
+                        <b style={{ background: colors[i] }} />
+                        {states[i]}
+                        <small>{group.length}</small>
+                        <button
+                          aria-label={"添加" + states[i] + "任务"}
+                          onClick={() => open(undefined, i)}
+                        >
+                          <Plus />
+                        </button>
+                      </div>
+                      {group.map(card)}
+                      <button
+                        className="add"
+                        onClick={() => open(undefined, i)}
+                      >
+                        <Plus />
+                        添加任务
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : view === 1 ? (
+                <div className="list">{tasks.map(card)}</div>
+              ) : (
+                <div className="stats">
+                  <h2>任务进度 · 共 {tasks.length} 项</h2>
+                  {groups.map((g, i) => (
+                    <div key={i}>
+                      {states[i]} · {g.length} 项 (
+                      {Math.round((g.length * 100) / (tasks.length || 1))}%)
+                      <div className="track">
+                        <div
+                          style={{
+                            width: (g.length * 100) / (tasks.length || 1) + "%",
+                            background: colors[i],
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}{" "}
         </section>
+        {goals && (
+          <Goals
+            data={data}
+            user={user.id}
+            sync={sync}
+            journal={journal}
+            pending={tools.pending}
+            error={tools.error}
+            close={() => setGoals(false)}
+            choose={choose}
+          />
+        )}
       </main>
       <dialog
         ref={dialog}
@@ -505,7 +588,7 @@ export default function Board({
                 {(
                   [
                     ["status", "状态", states],
-                    ["owner", "负责人", people],
+
                     ["tag", "标签", tags],
                     ["priority", "优先级", levels],
                     ["cover", "封面", ["无", "暮色山谷", "几何空间"]],
@@ -565,7 +648,7 @@ export default function Board({
               ))}
               <input
                 maxLength={500}
-                placeholder="添加评论，保存后发布"
+                placeholder="添加任务备注"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
@@ -579,7 +662,7 @@ export default function Board({
                 className="danger"
                 disabled={busy}
                 onClick={() => {
-                  if (confirm("确认删除这条任务和所有评论？"))
+                  if (confirm("确认删除这条任务和所有备注？"))
                     send("delete", draft);
                 }}
               >

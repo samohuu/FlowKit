@@ -1,6 +1,7 @@
+import { validDate } from "../personal";
 import { currentUser } from "../auth";
 import { db, read } from "../db";
-import { tags, people, levels, states } from "../model";
+import { tags, levels, states } from "../model";
 export const dynamic = "force-dynamic";
 export async function GET() {
   const user = await currentUser();
@@ -70,7 +71,6 @@ function write(
         !valid(t.title, 80) ||
         typeof t.body !== "string" ||
         t.body.length > 2000 ||
-        !index(t.owner, people) ||
         !index(t.status, states) ||
         !index(t.tag, tags) ||
         !index(t.priority, levels) ||
@@ -78,10 +78,7 @@ function write(
         !Number.isSafeInteger(t.project) ||
         !sql.prepare("SELECT id FROM projects WHERE id=?").get(t.project) ||
         typeof t.due !== "string" ||
-        (t.due &&
-          (!/^\d{4}-\d\d-\d\d$/.test(t.due) ||
-            !Number.isFinite(Date.parse(t.due)) ||
-            new Date(t.due).toISOString().slice(0, 10) !== t.due)) ||
+        (t.due && !validDate(t.due)) ||
         typeof t.note !== "string" ||
         t.note.length > 500
       ) {
@@ -91,7 +88,7 @@ function write(
       const fields = [
         t.title.trim(),
         t.body.trim(),
-        t.owner,
+        0,
         t.tag,
         t.status,
         t.priority,

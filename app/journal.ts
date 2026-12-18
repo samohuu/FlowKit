@@ -1,0 +1,213 @@
+import type { DatabaseSync } from "node:sqlite";
+import { dayKey, durations, validDate, shift, type Journal } from "./personal";
+
+export function initJournal(sql: DatabaseSync, demo: boolean) {
+  if (
+    sql
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='timer'",
+      )
+      .get()
+  )
+    return;
+  sql.exec(`
+ ALTER TABLE tasks ADD COLUMN finished TEXT;
+ CREATE TRIGGER mark_done AFTER UPDATE OF status ON tasks WHEN old.status<>new.status BEGIN
+ UPDATE tasks SET finished=CASE WHEN new.status=3 THEN date('now','+8 hours') END WHERE id=new.id; END;
+ CREATE TRIGGER add_done AFTER INSERT ON tasks WHEN new.status=3 BEGIN
+ UPDATE tasks SET finished=date('now','+8 hours') WHERE id=new.id; END;
+ CREATE TABLE habits(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE);
+ CREATE TABLE checks(habit INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,day TEXT NOT NULL, PRIMARY KEY(habit,day));
+ CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,body TEXT NOT NULL,updated INTEGER NOT NULL,version INTEGER DEFAULT 1);
+ CREATE TABLE focus(day TEXT NOT NULL,minutes INTEGER NOT NULL);
+ CREATE TABLE timer(id INTEGER PRIMARY KEY,duration INTEGER,end INTEGER,remaining INTEGER,revision INTEGER);
+ INSERT INTO timer VALUES(1,25,0,0,0);
+ INSERT INTO habits(name) VALUES ('阅读 20 分钟'),('运动 30 分钟'),('写一篇日记');`);
+  if (!demo) return;
+  const projects = ["学习计划", "求职准备", "日常生活"].map((name) => {
+    sql.prepare("INSERT OR IGNORE INTO projects(name) VALUES(?)").run(name);
+    return sql.prepare("SELECT id FROM projects WHERE name=?").get(name)!.id;
+  });
+  const sample: [number, string, number, number, number, number][] = [
+    [0, "完成 Internet 应用开发课程作业", 6, 2, 0, 1],
+    [1, "整理简历中的项目经历", 7, 1, 0, 0],
+    [0, "复习数据库事务与索引", 6, 1, 0, 0],
+    [2, "傍晚去公园慢跑", 8, 0, 0, 0],
+    [0, "读完《深入浅出 Node.js》第三章", 6, 0, 0, 3],
+    [1, "模拟一次技术面试", 7, 2, 1, 0],
+    [2, "整理本周的读书笔记", 9, 1, 2, 0],
+    [0, "提交课程演示视频", 6, 2, 3, 0],
+  ];
+  for (const [p, title, tag, priority, days, status] of sample)
+    sql
+      .prepare(
+        "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due) VALUES(?,?,'',0,?,?,?,?)",
+      )
+      .run(projects[p], title, tag, status, priority, shift(dayKey(), days));
+}
+
+type Timer = Journal["timer"];
+function timer(sql: DatabaseSync) {
+  return sql
+    .prepare("SELECT duration,end,remaining,revision FROM timer WHERE id=1")
+    .get() as Timer;
+}
+// Call inside a write transaction. Only one request can settle a finished interval.
+export function settle(sql: DatabaseSync, now: number) {
+  const t = timer(sql);
+  if (t.end && t.end <= now) {
+    sql.prepare("INSERT INTO focus VALUES(?,?)").run(dayKey(t.end), t.duration);
+    sql.exec("UPDATE timer SET end=0,remaining=0,revision=revision+1");
+  }
+}
+export function snapshot(sql: DatabaseSync, now: number): Journal {
+  const rows = sql.prepare("SELECT * FROM checks ORDER BY day DESC").all();
+  return {
+    today: dayKey(now),
+    now,
+    ai: Boolean(
+      process.env.FLOW_AI_URL &&
+      process.env.FLOW_AI_MODEL &&
+      process.env.FLOW_AI_KEY,
+    ),
+    habits: sql
+      .prepare("SELECT * FROM habits ORDER BY id")
+      .all()
+      .map((h) => ({
+        id: Number(h.id),
+        name: String(h.name),
+        days: rows.filter((c) => c.habit === h.id).map((c) => String(c.day)),
+      })),
+    notes: sql
+      .prepare("SELECT * FROM notes ORDER BY updated DESC")
+      .all() as Journal["notes"],
+    focus: sql
+      .prepare("SELECT day,sum(minutes) minutes FROM focus GROUP BY day")
+      .all() as Journal["focus"],
+    timer: { ...timer(sql) },
+  };
+}
+const text = (x: unknown, n: number): x is string =>
+  typeof x === "string" && x.trim().length > 0 && x.length <= n;
+const int = (x: unknown): x is number =>
+  typeof x === "number" && Number.isSafeInteger(x);
+export function change(
+  sql: DatabaseSync,
+  v: Record<string, unknown>,
+  now: number,
+) {
+  const { action, id, name, day, revision } = v;
+  const invalid = "请检查输入内容",
+    stale = "数据已更新，请刷新后重试";
+  switch (action) {
+    case "habit":
+      if (!text(name, 32)) return invalid;
+      if (
+        !sql
+          .prepare("INSERT OR IGNORE INTO habits(name) VALUES(?)")
+          .run(name.trim()).changes
+      )
+        return "该习惯已存在";
+      break;
+    case "dropHabit":
+      if (!int(id)) return invalid;
+      sql.prepare("DELETE FROM habits WHERE id=?").run(id);
+      break;
+    case "check":
+      if (
+        !int(id) ||
+        !validDate(day) ||
+        day > dayKey(now) ||
+        typeof v.done !== "boolean" ||
+        !sql.prepare("SELECT id FROM habits WHERE id=?").get(id)
+      )
+        return invalid;
+      sql
+        .prepare(
+          v.done
+            ? "INSERT OR IGNORE INTO checks VALUES(?,?)"
+            : "DELETE FROM checks WHERE habit=? AND day=?",
+        )
+        .run(id, day);
+      break;
+    case "note":
+      if (
+        !text(name, 80) ||
+        typeof v.body !== "string" ||
+        v.body.length > 20000 ||
+        !int(id) ||
+        !int(revision)
+      )
+        return invalid;
+      if (!id)
+        sql
+          .prepare("INSERT INTO notes(title,body,updated) VALUES(?,?,?)")
+          .run(name.trim(), v.body, now);
+      else if (
+        !sql
+          .prepare(
+            "UPDATE notes SET title=?,body=?,updated=?,version=version+1 WHERE id=? AND version=?",
+          )
+          .run(name.trim(), v.body, now, id, revision).changes
+      )
+        return stale;
+      break;
+    case "dropNote":
+      if (!int(id) || !int(revision)) return invalid;
+      if (
+        !sql
+          .prepare("DELETE FROM notes WHERE id=? AND version=?")
+          .run(id, revision).changes
+      )
+        return stale;
+      break;
+    case "timer": {
+      const t = timer(sql);
+      if (revision !== t.revision) return stale;
+      if (
+        v.mode === "start" &&
+        !t.end &&
+        int(v.duration) &&
+        durations.includes(v.duration)
+      ) {
+        const duration = t.remaining ? t.duration : v.duration;
+        sql
+          .prepare(
+            "UPDATE timer SET duration=?,end=?,remaining=0,revision=revision+1",
+          )
+          .run(duration, now + (t.remaining || duration * 60000));
+      } else if (v.mode === "pause" && t.end)
+        sql
+          .prepare("UPDATE timer SET remaining=?,end=0,revision=revision+1")
+          .run(t.end - now);
+      else if (v.mode === "reset")
+        sql.exec("UPDATE timer SET end=0,remaining=0,revision=revision+1");
+      else return invalid;
+      break;
+    }
+    case "batch": {
+      if (
+        !int(v.project) ||
+        !sql.prepare("SELECT id FROM projects WHERE id=?").get(v.project) ||
+        !Array.isArray(v.items) ||
+        !v.items.length ||
+        v.items.length > 30 ||
+        v.items.some((x) => !text(x, 80)) ||
+        !validDate(day) ||
+        !int(v.interval) ||
+        v.interval < 0 ||
+        v.interval > 30 ||
+        !validDate(shift(day, v.interval * (v.items.length - 1)))
+      )
+        return invalid;
+      const add = sql.prepare(
+        "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due) VALUES(?,?,'',0,6,0,1,?)",
+      );
+      for (const [i, item] of v.items.entries())
+        add.run(v.project, item.trim(), shift(day, i * v.interval));
+      break;
+    }
+    default:
+      return invalid;
+  }
+}

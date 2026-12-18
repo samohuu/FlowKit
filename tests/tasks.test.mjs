@@ -27,7 +27,7 @@ const sample = {
   project: 1,
   title: "回归测试 " + crypto.randomUUID(),
   body: "",
-  owner: 0,
+
   status: 0,
   priority: 1,
   due: "",
@@ -67,6 +67,76 @@ test("创建、评论、并发更新与删除", async () => {
   assert.equal(await getTask(), undefined);
 });
 
+const personal = (v) =>
+  fetch(new URL("/api/personal", url), {
+    method: "POST",
+    headers: { cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ workspace: "demo", ...v }),
+  });
+test("打卡幂等、拒绝未来日期，笔记检查编辑版本", async () => {
+  const name = crypto.randomUUID().slice(0, 28);
+  const { journal } = await (await personal({ action: "habit", name })).json();
+  const id = journal.habits.find((h) => h.name === name).id;
+  try {
+    const mark = { action: "check", id, day: journal.today, done: true };
+    await personal(mark);
+    const result = await (await personal(mark)).json();
+    assert.deepEqual(result.journal.habits.find((h) => h.id === id).days, [
+      journal.today,
+    ]);
+    assert.equal((await personal({ ...mark, day: "9999-01-01" })).status, 400);
+  } finally {
+    await personal({ action: "dropHabit", id });
+  }
+  const input = { action: "note", name, id: 0, revision: 0, body: "example" };
+  const saved = await (await personal(input)).json();
+  const note = saved.journal.notes.find((n) => n.title === name);
+  const update = {
+    ...input,
+    id: note.id,
+    revision: note.version,
+    body: "updated",
+  };
+  try {
+    assert.ok((await personal(update)).ok);
+    assert.equal((await personal(update)).status, 400);
+  } finally {
+    await personal({ action: "dropNote", id: note.id, revision: 2 });
+  }
+});
+test("批量排期跨月，非法批次不写入，完成与重新打开同步周报日期", async () => {
+  const title = crypto.randomUUID();
+  const input = {
+    action: "batch",
+    project: 1,
+    day: "2028-02-28",
+    interval: 2,
+    items: [title, title + "b"],
+  };
+  assert.equal((await personal({ ...input, items: [title, " "] })).status, 400);
+  const { data } = await (await personal(input)).json();
+  const tasks = data.tasks.filter((t) => t.title.startsWith(title));
+  try {
+    assert.deepEqual(
+      tasks.map((t) => t.due),
+      ["2028-02-28", "2028-03-01"],
+    );
+    const change = async (t, status) =>
+      (await (await post({ ...t, status, note: "" })).json()).tasks.find(
+        (row) => row.id === t.id,
+      );
+    const done = await change(tasks[0], 3);
+    assert.ok(done.finished);
+    assert.equal((await change(done, 0)).finished, null);
+  } finally {
+    for (const t of await read())
+      if (t.title.startsWith(title)) await post(t, "delete");
+  }
+  assert.equal(
+    (await personal({ ...input, workspace: "another" })).status,
+    401,
+  );
+});
 test("未登录、工作区不匹配及退出后的写入被拒绝", async () => {
   assert.equal((await fetch(url)).status, 401);
   const stale = await fetch(url, {

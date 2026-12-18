@@ -38,8 +38,8 @@ export default function SignIn() {
           FlowKit
         </div>
         <div>
-          <h1>把计划变成进展</h1>
-          <p>在一个看板里，安排任务、跟踪进度、记录想法。</p>
+          <h1>安排好自己的每一天</h1>
+          <p>规划任务，记录专注时间，养成自己的习惯。</p>
         </div>
       </div>
       <div className="entry">
@@ -117,7 +117,7 @@ export default function SignIn() {
           >
             体验演示看板
           </button>
-          <small>演示看板沿用本机旧数据，所有体验者共享修改。</small>
+          <small>演示空间供本机访客共用，注册后拥有独立的个人空间。</small>
         </form>
       </div>
     </main>
