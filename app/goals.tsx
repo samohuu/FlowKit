@@ -1,3 +1,4 @@
+import { DailyGoals } from "./daily-goals";
 import { useState, useRef, useEffect } from "react";
 import { Sparkles, X } from "lucide-react";
 import type { Data } from "./model";
@@ -81,6 +82,7 @@ export function Goals({
   error: string;
   pending: boolean;
 }) {
+  const [manual, switchMode] = useState(false);
   const [project, select] = useState(data.projects[0].id),
     [text, set] = useState(""),
     [day, pick] = useState(journal.today),
@@ -103,104 +105,129 @@ export function Goals({
     interval <= 30;
   return (
     <dialog
+      className={manual ? "" : "goalDialog"}
+      aria-label="目标规划与排期"
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
         if (!pending) close();
       }}
     >
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (await sync({ action: "batch", items, project, day, interval })) {
-            choose(project);
-            close();
-          }
-        }}
-      >
-        <div className="row">
-          <h2>拆解目标</h2>
+      <div className="goalHead">
+        <div>
           <button
-            type="button"
+            className={!manual ? "activeMode" : ""}
+            onClick={() => switchMode(false)}
             disabled={pending}
-            aria-label="关闭"
-            onClick={close}
           >
-            <X />
+            <Sparkles />
+            目标规划
+          </button>
+          <button
+            disabled={pending}
+            className={manual ? "activeMode" : ""}
+            onClick={() => switchMode(true)}
+          >
+            手动排期
           </button>
         </div>
-        {journal.ai && user !== "demo" && (
-          <>
-            <input
-              placeholder="希望达成什么目标？"
-              value={goal}
-              onChange={(e) => edit(e.target.value)}
-              maxLength={500}
-            />
-            <Assist
-              mode="plan"
-              user={user}
-              text={goal}
-              onResult={(s) => set((old) => (old ? old + "\n" + s : s))}
-            />
-          </>
-        )}
-        <label>
-          任务步骤 · 每行一项
-          <textarea
-            required
-            rows={5}
-            placeholder={"确定简历结构\n补充项目经历\n检查拼写和排版"}
-            value={text}
-            onChange={(e) => set(e.target.value)}
-          />
-        </label>
-        <label>
-          所属项目
-          <select value={project} onChange={(e) => select(+e.target.value)}>
-            {data.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="fields">
-          <label>
-            开始日期
-            <input
-              type="date"
-              required
-              value={day}
-              onChange={(e) => pick(e.target.value)}
-            />
-          </label>
-          <label>
-            间隔天数
-            <input
-              type="number"
-              required
-              min={0}
-              max={30}
-              value={interval}
-              onChange={(e) => gap(Number(e.target.value))}
-            />
-          </label>
-        </div>
-        {ok ? (
-          items.map((item, i) => (
-            <div className="previewStep" key={i}>
-              <small>{shift(day, interval * i)}</small> {item}
-            </div>
-          ))
-        ) : (
-          <small>最多 30 步，每步最多 80 字，请检查日期和间隔。</small>
-        )}
-        {error && <div role="alert">{error}</div>}
-        <button className="primary" disabled={pending || !items.length || !ok}>
-          创建 {items.length} 项任务
+        <button aria-label="关闭" disabled={pending} onClick={close}>
+          <X />
         </button>
-      </form>
+      </div>
+      <div hidden={manual}>
+        <DailyGoals
+          {...{ data, journal, user, sync, close, choose, error, pending }}
+        />
+      </div>
+      {manual && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (
+              await sync({ action: "batch", items, project, day, interval })
+            ) {
+              choose(project);
+              close();
+            }
+          }}
+        >
+          {journal.ai && user !== "demo" && (
+            <>
+              <input
+                placeholder="希望达成什么目标？"
+                value={goal}
+                onChange={(e) => edit(e.target.value)}
+                maxLength={500}
+              />
+              <Assist
+                mode="plan"
+                user={user}
+                text={goal}
+                onResult={(s) => set((old) => (old ? old + "\n" + s : s))}
+              />
+            </>
+          )}
+          <label>
+            任务步骤 · 每行一项
+            <textarea
+              required
+              rows={5}
+              placeholder={"确定简历结构\n补充项目经历\n检查拼写和排版"}
+              value={text}
+              onChange={(e) => set(e.target.value)}
+            />
+          </label>
+          <label>
+            所属项目
+            <select value={project} onChange={(e) => select(+e.target.value)}>
+              {data.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="fields">
+            <label>
+              开始日期
+              <input
+                type="date"
+                required
+                value={day}
+                onChange={(e) => pick(e.target.value)}
+              />
+            </label>
+            <label>
+              间隔天数
+              <input
+                type="number"
+                required
+                min={0}
+                max={30}
+                value={interval}
+                onChange={(e) => gap(Number(e.target.value))}
+              />
+            </label>
+          </div>
+          {ok ? (
+            items.map((item, i) => (
+              <div className="previewStep" key={i}>
+                <small>{shift(day, interval * i)}</small> {item}
+              </div>
+            ))
+          ) : (
+            <small>最多 30 步，每步最多 80 字，请检查日期和间隔。</small>
+          )}
+          {error && <div role="alert">{error}</div>}
+          <button
+            className="primary"
+            disabled={pending || !items.length || !ok}
+          >
+            创建 {items.length} 项任务
+          </button>
+        </form>
+      )}
     </dialog>
   );
 }

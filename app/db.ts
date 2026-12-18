@@ -12,6 +12,9 @@ export function db(workspace: string) {
   );
   sql.exec(`PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+    CREATE TABLE IF NOT EXISTS plans(
+      project INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+      goal TEXT NOT NULL, start TEXT NOT NULL, days INTEGER NOT NULL, minutes INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS tasks(
       id INTEGER PRIMARY KEY AUTOINCREMENT, project INTEGER NOT NULL REFERENCES projects(id),
       title TEXT NOT NULL, body TEXT NOT NULL, owner INTEGER NOT NULL, tag INTEGER NOT NULL,
@@ -43,6 +46,10 @@ export function read(sql: DatabaseSync): Data {
     )
     .all();
   return {
+    plans: sql
+      .prepare("SELECT * FROM plans")
+      .all()
+      .map((row) => ({ ...row })) as Data["plans"],
     projects: sql
       .prepare("SELECT * FROM projects ORDER BY id")
       .all()

@@ -1,5 +1,6 @@
 import "./style.css";
 import "./personal.css";
+import "./goals.css";
 export const metadata = {
   title: "FlowKit · 个人效率工作台",
   description: "每日计划、专注计时与习惯记录",

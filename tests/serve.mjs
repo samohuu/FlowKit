@@ -14,11 +14,19 @@ const mock = createServer(async (req, res) => {
   for await (const part of req) body += part;
   const input = JSON.parse(body).messages.at(-1).content;
   const content =
-    input === "测试目标"
-      ? '["先阅读","再练习"]'
-      : input === "本周记录"
-        ? "模拟周报"
-        : "not json";
+    input === "定制计划"
+      ? JSON.stringify([
+          [
+            ["准备", "列出两份资料"],
+            ["动手", "完成一次练习"],
+            ["复盘", "记录实际结果"],
+          ],
+        ])
+      : input === "测试目标"
+        ? '["先阅读","再练习"]'
+        : input === "本周记录"
+          ? "模拟周报"
+          : "not json";
   res.end(JSON.stringify({ choices: [{ message: { content } }] }));
 });
 assert.ok(process.env.FLOW_DATA_DIR);

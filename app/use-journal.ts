@@ -12,7 +12,10 @@ export function useJournal(
     [pending, lock] = useState(false);
   const loading = useRef(false),
     offset = useRef<number | null>(null);
-  async function sync(changes?: Changes) {
+  async function sync(
+    changes?: Changes,
+    onCreated?: (project: number) => void,
+  ) {
     if (loading.current) {
       if (changes) warn("正在同步，请稍后重试");
       return false;
@@ -42,6 +45,7 @@ export function useJournal(
       offset.current = result.journal.now - Date.now();
       tick(result.journal.now);
       if (result.data) setData(result.data);
+      if (result.created) onCreated?.(result.created);
       if (!res.ok) warn(result.message);
       else if (!changes) warn("");
       return res.ok;

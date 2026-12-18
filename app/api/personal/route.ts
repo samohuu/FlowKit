@@ -17,10 +17,20 @@ async function handle(req: Request, write: boolean) {
     settle(sql, now);
     const message = write ? change(sql, v, now) : undefined;
     const journal = snapshot(sql, now);
-    const data = v?.action === "batch" && !message ? read(sql) : undefined;
+    const data =
+      (v?.action === "batch" || v?.action === "schedule") && !message
+        ? read(sql)
+        : undefined;
     sql.exec("COMMIT");
     return Response.json(
-      { journal, data, message, workspace: user.id },
+      {
+        journal,
+        data,
+        message,
+        workspace: user.id,
+        created:
+          v?.action === "schedule" ? data?.projects.at(-1)?.id : undefined,
+      },
       { status: message ? 400 : 200 },
     );
   } finally {

@@ -1,0 +1,267 @@
+.goalDialog {
+  width: min(655px, 95vw);
+  max-height: 92dvh;
+  padding: 0;
+}
+.goalHead,
+.goalHead > div,
+.planActions,
+.weekNav,
+.examples,
+.planInfo > div,
+.planBlock h3,
+.askModel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.goalHead {
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.goalHead > div {
+  gap: 18px;
+}
+.goalHead .activeMode {
+  font-weight: 600;
+  color: var(--purple);
+}
+.goalHead button {
+  font-size: 14px;
+}
+dialog:not(.goalDialog) > .goalHead {
+  padding: 0 0 15px;
+  margin-bottom: 18px;
+}
+.goalForm,
+.previewPlan {
+  padding: 22px 24px;
+}
+.goalForm h2 {
+  font-size: 22px;
+}
+.goalForm textarea {
+  font-size: 16px;
+  line-height: 1.65;
+  background: #fafafe;
+  border-radius: 11px;
+  padding: 13px;
+}
+.examples {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.examples button {
+  padding: 7px 10px;
+  border: 1px solid #dedcf6;
+  color: #5d54a1;
+  background: #faf9ff;
+  border-radius: 18px;
+  font-size: 12px;
+}
+.goalPrefs {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 1fr;
+  gap: 12px;
+}
+.goalPrefs label {
+  min-width: 0;
+  font-size: 13px;
+  color: #646b83;
+}
+.goalPrefs input {
+  min-width: 0;
+  margin-top: 8px;
+  height: 42px;
+}
+.askModel input {
+  width: auto;
+}
+.goalForm small {
+  line-height: 1.6;
+}
+.goalForm .primary {
+  justify-content: center;
+  margin: 0;
+  height: 44px;
+}
+.previewPlan {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(92dvh - 60px);
+  padding-top: 14px;
+}
+.planInfo {
+  padding: 15px 18px;
+  background: #f5f3ff;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+.planInfo > input {
+  font: inherit;
+  font-size: 17px;
+  color: #332e68;
+  font-weight: 600;
+  padding: 7px 10px;
+  border: 1px solid #dfdbf5;
+  border-radius: 7px;
+  width: 100%;
+}
+.planInfo > div {
+  color: #675f94;
+  font-size: 13px;
+  gap: 7px;
+  margin-top: 9px;
+}
+.planInfo svg {
+  width: 16px;
+  height: 16px;
+}
+.planInfo svg + svg {
+  margin-left: 10px;
+}
+.weekNav {
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 0;
+  flex-shrink: 0;
+}
+.weekNav button {
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.weekNav small {
+  margin-left: 12px;
+}
+.scrollPlan {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 90px;
+  padding-right: 6px;
+}
+.planBlock h3 {
+  margin: 0;
+  background: #f7f8fc;
+  font-size: 14px;
+  padding: 12px 13px;
+  border-radius: 8px;
+}
+.planBlock h3 button {
+  margin-left: auto;
+}
+.step {
+  display: grid;
+  grid-template-columns: 55px minmax(0, 1fr) 26px;
+  gap: 9px;
+  align-items: start;
+  padding: 15px 4px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.step > span {
+  font-size: 12px;
+  color: #684fd8;
+  background: #f2efff;
+  text-align: center;
+  padding: 3px 0;
+  border-radius: 6px;
+}
+.step p {
+  font-size: 13px;
+  color: #666d83;
+  margin: 4px 0 0;
+}
+.step button {
+  color: #8d93aa;
+  padding: 4px;
+}
+.step button:hover {
+  color: var(--purple);
+}
+.step svg {
+  width: 15px;
+  height: 15px;
+}
+.step input {
+  width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #dddfea;
+  margin-bottom: 5px;
+}
+.planActions {
+  padding-top: 15px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+.previewPlan [role="alert"] {
+  padding-top: 10px;
+}
+.routeView {
+  max-width: 900px;
+  margin: auto;
+}
+.routeView .taskText small {
+  white-space: pre-line;
+  text-decoration: none;
+  line-height: 1.65;
+}
+.routeView .scheduleRow {
+  align-items: flex-start;
+  padding: 16px 12px;
+}
+.routeView .planBlock + .planBlock {
+  margin-top: 18px;
+}
+.routeView .taskText.strike small {
+  display: none;
+}
+@media (max-width: 600px) {
+  .goalForm,
+  .goalHead,
+  .previewPlan {
+    padding: 15px;
+  }
+  .goalPrefs {
+    grid-template-columns: 1fr 1fr;
+  }
+  .goalPrefs label:first-child {
+    grid-column: span 2;
+  }
+  .examples {
+    gap: 4px;
+  }
+  .examples button {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .step {
+    grid-template-columns: 44px minmax(0, 1fr) 24px;
+    gap: 6px;
+  }
+  .planInfo {
+    padding: 12px;
+  }
+  .planInfo > div {
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  section:has(.tabs button:nth-child(5)) .tabs {
+    gap: 8px;
+  }
+  section:has(.tabs button:nth-child(5)) .tabs button {
+    font-size: 12px;
+  }
+  section:has(.tabs button:nth-child(5)) .tabs button svg {
+    display: none;
+  }
+  .routeView .scheduleRow {
+    padding: 15px 3px;
+  }
+}

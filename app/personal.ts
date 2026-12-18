@@ -34,7 +34,10 @@ export type Journal = {
   ai: boolean;
 };
 export type Changes = Record<string, unknown>;
-export type Update = (changes: Changes) => Promise<boolean>;
+export type Update = (
+  changes: Changes,
+  onCreated?: (project: number) => void,
+) => Promise<boolean>;
 export const durations = [1, 15, 25, 45, 60];
 
 export function timerText(seconds: number) {

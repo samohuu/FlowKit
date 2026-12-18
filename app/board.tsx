@@ -3,6 +3,7 @@ import { Plan, Habits, Notes, Review } from "./planner";
 import { useJournal } from "./use-journal";
 import { timerText, remainingSeconds, type Journal } from "./personal";
 import { Timer, Sun, Flame, BookOpen, Sparkles } from "lucide-react";
+import { RouteView } from "./daily-goals";
 import { Goals } from "./goals";
 
 import { useState, useRef, useEffect } from "react";
@@ -25,8 +26,8 @@ import {
 } from "lucide-react";
 import { type Data, type Task, states, tags, levels } from "./model";
 
-const views = ["看板", "列表", "统计"];
-const icons = [Columns3, List, ChartNoAxesColumn];
+const views = ["看板", "列表", "统计", "每日计划"];
+const icons = [Columns3, List, ChartNoAxesColumn, CalendarDays];
 const colors = ["#8793a6", "#7161ed", "#eb9d28", "#28b483"];
 const date = (s: string) =>
   s ? Number(s.slice(5, 7)) + "月" + Number(s.slice(8)) + "日" : "无期限";
@@ -68,7 +69,7 @@ export default function Board({
   ];
   const [data, setData] = useState(initial),
     [project, setProject] = useState(-1),
-    [view, setView] = useState(0);
+    [requestedView, setView] = useState<number | null>(null);
   const [query, setQuery] = useState(""),
     [tagFilter, setTagFilter] = useState(-1),
     [priority, setPriority] = useState(-1);
@@ -110,6 +111,8 @@ export default function Board({
     return () => clearTimeout(timeout);
   }, [completion]);
   const current = data.projects.find((p) => p.id === project);
+  const plan = data.plans.find((p) => p.project === project);
+  const view = requestedView ?? (plan ? 3 : 0);
   const scope = data.tasks.filter((t) =>
     project > 0 ? t.project === project : true,
   );
@@ -133,7 +136,7 @@ export default function Board({
     tools.warn("");
     setProject(id);
     clear();
-    setView(0);
+    setView(null);
     setSide(false);
     setMessage("");
   }
@@ -413,7 +416,7 @@ export default function Board({
               }}
             >
               <Sparkles />
-              拆解目标
+              目标规划
             </button>
           )}
         </header>
@@ -473,7 +476,8 @@ export default function Board({
                 </button>
               </div>
               <div className="tabs">
-                {views.map((v, i) => {
+                {(plan ? [3, 0, 1, 2] : [0, 1, 2]).map((i) => {
+                  const v = views[i];
                   const Icon = icons[i];
                   return (
                     <button
@@ -525,7 +529,17 @@ export default function Board({
                   )}
                 </div>
               )}
-              {view === 0 ? (
+              {view === 3 && plan ? (
+                <RouteView
+                  key={project}
+                  plan={plan}
+                  today={journal.today}
+                  tasks={tasks}
+                  open={open}
+                  busy={busy}
+                  save={(t) => send("save", t)}
+                />
+              ) : view === 0 ? (
                 <div className="board">
                   {groups.map((group, i) => (
                     <div

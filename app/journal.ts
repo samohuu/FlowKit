@@ -1,3 +1,4 @@
+import { validSpan, validSteps, isJob } from "./goal-plan";
 import type { DatabaseSync } from "node:sqlite";
 import { dayKey, durations, validDate, shift, type Journal } from "./personal";
 
@@ -220,6 +221,50 @@ export function change(
           "UPDATE timer SET end=0,remaining=0,task=NULL,revision=revision+1",
         );
       else return invalid;
+      break;
+    }
+    case "schedule": {
+      const { goal, rows, minutes, days } = v;
+      if (
+        !text(goal, 500) ||
+        !text(name, 30) ||
+        !validDate(day) ||
+        !int(days) ||
+        !int(minutes) ||
+        !validSpan(day, days, minutes) ||
+        !validSteps(rows, days, minutes)
+      )
+        return invalid;
+      const insert = sql
+        .prepare("INSERT OR IGNORE INTO projects(name) VALUES(?)")
+        .run(name.trim());
+      if (!insert.changes)
+        return "已有同名项目，请更换计划名，或检查是否已经导入。";
+      const project = Number(insert.lastInsertRowid);
+      sql
+        .prepare(
+          "INSERT INTO plans(project,goal,start,days,minutes) VALUES(?,?,?,?,?)",
+        )
+        .run(project, goal.trim(), day, days, minutes);
+      const add = sql.prepare(
+        "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due) VALUES(?,?,?,0,?,0,1,?)",
+      );
+      for (const [i, steps] of rows.entries()) {
+        for (const step of steps) {
+          add.run(
+            project,
+            step.title.trim(),
+            "预计 " +
+              step.minutes +
+              " 分钟 · 第 " +
+              (i + 1) +
+              " 天\n" +
+              step.detail.trim(),
+            isJob(goal) ? 7 : 6,
+            shift(day, i),
+          );
+        }
+      }
       break;
     }
     case "batch": {

@@ -171,3 +171,92 @@ run("短时间重复登录触发频率限制", async () => {
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get("Retry-After")) > 0);
 });
+
+run(
+  "一句目标生成 30 天的日程，预览不写入，跨月保存且重复提交不重复建项目",
+  async () => {
+    const a = await account();
+    const input = {
+      mode: "daily",
+      text: "30天内找到一份后端开发实习",
+      day: "2028-02-15",
+      days: 30,
+      minutes: 120,
+    };
+    const { rows } = await (await a.send("/assist", input)).json();
+    assert.equal(rows.length, 30);
+    assert.equal(rows.flat().length, 90);
+    assert.match(rows[0][0].title, /后端开发/);
+    assert.equal(new Set(rows.flat().map((t) => t.title)).size, 90);
+    for (const day of rows)
+      assert.equal(
+        day.reduce((n, t) => n + t.minutes, 0),
+        120,
+      );
+    const read = async () =>
+      (await fetch(base + "/api", { headers: { cookie: a.cookie } })).json();
+    const before = await read();
+    const schedule = {
+      ...input,
+      goal: input.text,
+      action: "schedule",
+      name: "后端实习",
+      rows,
+    };
+    assert.equal(
+      (await a.send("/personal", { ...schedule, minutes: 80 })).status,
+      400,
+    );
+    assert.equal(
+      (await a.send("/personal", { ...schedule, days: 31 })).status,
+      400,
+    );
+    assert.deepEqual(await read(), before);
+    rows[29][2].title = "回顾本月的实际结果";
+    const responses = await Promise.all([
+      a.send("/personal", schedule),
+      a.send("/personal", schedule),
+    ]);
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 400]);
+    const data = await read();
+    assert.equal(data.projects.length, before.projects.length + 1);
+    assert.equal(data.plans.length, 1);
+    assert.equal(data.tasks.length, 90);
+    assert.equal(data.tasks.at(-1).title, rows[29][2].title);
+    assert.equal(data.tasks.at(-1).due, "2028-03-15");
+    assert.equal(new Set(data.tasks.map((t) => t.due)).size, 30);
+    assert.ok(data.tasks.every((t) => t.project === data.plans[0].project));
+    await assertDashboard(a.cookie);
+  },
+);
+run("目标规划支持演示账号、短时学习和定制计划，校验模型天数", async () => {
+  const a = await account();
+  const input = {
+    mode: "daily",
+    text: "一周入门 Spring Boot",
+    day: "2028-02-29",
+    days: 7,
+    minutes: 30,
+  };
+  const demo = await post("/auth", { action: "demo" });
+  const cookie = demo.headers.get("set-cookie").split(";")[0];
+  const { rows } = await (
+    await post("/assist", { ...input, workspace: "demo" }, cookie)
+  ).json();
+  assert.equal(rows.length, 7);
+  assert.equal(rows[0].length, 1);
+  assert.match(rows[0][0].title, /Spring/);
+  assert.equal(
+    (await post("/assist", { ...input, ai: true, workspace: "demo" }, cookie))
+      .status,
+    403,
+  );
+  const ai = { ...input, text: "定制计划", days: 1, minutes: 90, ai: true };
+  const result = await (await a.send("/assist", ai)).json();
+  assert.deepEqual(
+    result.rows[0].map((t) => t.minutes),
+    [22, 46, 22],
+  );
+  assert.equal((await a.send("/assist", { ...ai, days: 2 })).status, 502);
+  assert.equal((await a.send("/assist", { ...input, days: 91 })).status, 400);
+});

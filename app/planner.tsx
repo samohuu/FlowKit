@@ -480,6 +480,10 @@ export function Plan(props: PlanProps) {
           {t.title}
           <small>
             {data.projects.find((p) => p.id === t.project)?.name}
+            {data.plans.some((p) => p.project === t.project) &&
+            t.body.startsWith("预计 ")
+              ? " · " + t.body.split(" · ")[0]
+              : ""}
             {late ? " · " + shortDay(t.due) + " 到期" : ""}
           </small>
         </button>

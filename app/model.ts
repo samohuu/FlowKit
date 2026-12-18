@@ -29,4 +29,11 @@ export type Task = {
   comments: { text: string; time: string }[];
 };
 export type Project = { id: number; name: string };
-export type Data = { projects: Project[]; tasks: Task[] };
+export type GoalPlan = {
+  project: number;
+  goal: string;
+  start: string;
+  days: number;
+  minutes: number;
+};
+export type Data = { plans: GoalPlan[]; projects: Project[]; tasks: Task[] };
