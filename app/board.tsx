@@ -18,7 +18,14 @@ import {
   Trash2,
   FolderKanban,
 } from "lucide-react";
-import { type Data, type Task, states, tags, people, levels } from "./model";
+import {
+  type Data,
+  type Task,
+  states,
+  tags,
+  people as defaults,
+  levels,
+} from "./model";
 
 const views = ["看板", "列表", "统计"];
 const icons = [Columns3, List, ChartNoAxesColumn];
@@ -26,14 +33,21 @@ const colors = ["#8793a6", "#7161ed", "#eb9d28", "#28b483"];
 const date = (s: string) =>
   s ? Number(s.slice(5, 7)) + "月" + Number(s.slice(8)) + "日" : "无期限";
 const code = (id: number) => "FL-" + String(id).padStart(3, "0");
-function Avatar({ id }: { id: number }) {
+function Avatar({ id, people }: { id: number; people: string[] }) {
   return (
     <span title={people[id]} className={"avatar a" + id}>
       {people[id][0]}
     </span>
   );
 }
-export default function Board({ initial }: { initial: Data }) {
+export default function Board({
+  initial,
+  user,
+}: {
+  initial: Data;
+  user: { id: string; name: string };
+}) {
+  const people = [user.name, ...defaults.slice(1)];
   const [data, setData] = useState(initial),
     [project, setProject] = useState(1),
     [view, setView] = useState(0);
@@ -125,6 +139,7 @@ export default function Board({ initial }: { initial: Data }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...t,
+          workspace: user.id,
           action,
           name,
           note: t === draft ? note : "",
@@ -132,8 +147,17 @@ export default function Board({ initial }: { initial: Data }) {
       });
       const result = await res.json();
       if (!res.ok) {
+        if (res.status === 401) {
+          location.reload();
+          return;
+        }
         if (res.status === 409) {
-          setData(await (await fetch("/api")).json());
+          const snapshot = await (await fetch("/api")).json();
+          if (snapshot.workspace !== user.id) {
+            location.reload();
+            return;
+          }
+          setData(snapshot);
           close();
         }
         setMessage(result.message);
@@ -186,7 +210,7 @@ export default function Board({ initial }: { initial: Data }) {
               {t.comments.length}
             </>
           )}
-          <Avatar id={t.owner} />
+          <Avatar people={people} id={t.owner} />
         </div>
       </button>
     );
@@ -253,10 +277,30 @@ export default function Board({ initial }: { initial: Data }) {
           </button>
         ))}
         <div className="account">
-          <Avatar id={0} />
+          <Avatar people={people} id={0} />
           <div>
-            林一<small>本地工作空间</small>
+            {user.name}
+            <small>{user.id === "demo" ? "共享演示" : "个人工作区"}</small>
           </div>
+          <button
+            className="logout"
+            onClick={async () => {
+              try {
+                const res = await fetch("/api/auth", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "logout" }),
+                });
+                if (res.ok) {
+                  location.reload();
+                  return;
+                }
+              } catch {}
+              setMessage("退出失败，请重试");
+            }}
+          >
+            退出
+          </button>
         </div>
       </aside>
       <main>
@@ -278,14 +322,14 @@ export default function Board({ initial }: { initial: Data }) {
             />
             <kbd>Ctrl K</kbd>
           </label>
-          <Avatar id={0} />
+          <Avatar people={people} id={0} />
         </header>
         <section>
           <div className="heading">
             <h1>{current?.name || "我的任务"}</h1>
             <div className="faces">
               {people.map((_, i) => (
-                <Avatar key={i} id={i} />
+                <Avatar people={people} key={i} id={i} />
               ))}
             </div>
             <button className="primary" onClick={() => open()}>

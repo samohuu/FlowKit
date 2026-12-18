@@ -2,14 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const url = new URL("/api", process.env.TEST_URL || "http://127.0.0.1:3100");
+const auth = (action, fields = {}, cookie = "") =>
+  fetch(new URL("/api/auth", url), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie },
+    body: JSON.stringify({ action, ...fields }),
+  });
+const cookieOf = (r) => r.headers.get("set-cookie").split(";")[0];
+const cookie = cookieOf(await auth("demo"));
 const post = (task, action = "save") =>
   fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...task, action }),
+    headers: { cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...task, action, workspace: "demo" }),
   });
 async function read() {
-  const res = await fetch(url);
+  const res = await fetch(url, { headers: { cookie } });
   assert.equal(res.status, 200);
   return (await res.json()).tasks;
 }
@@ -57,4 +65,16 @@ test("创建、评论、并发更新与删除", async () => {
     if (latest) assert.equal((await post(latest, "delete")).status, 200);
   }
   assert.equal(await getTask(), undefined);
+});
+
+test("未登录、工作区不匹配及退出后的写入被拒绝", async () => {
+  assert.equal((await fetch(url)).status, 401);
+  const stale = await fetch(url, {
+    method: "POST",
+    headers: { cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...sample, workspace: "another", action: "save" }),
+  });
+  assert.equal(stale.status, 401);
+  assert.ok((await auth("logout", {}, cookie)).ok);
+  assert.equal((await post(sample)).status, 401);
 });

@@ -633,3 +633,94 @@ textarea {
     min-width: 0;
   }
 }
+.signin {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 48% 1fr;
+  min-height: 100dvh;
+}
+.art {
+  background:
+    linear-gradient(180deg, #615bc5 0%, #8983ed 48%, transparent 63%),
+    url(/mountains.svg) center bottom/auto 55% no-repeat,
+    #8983ed;
+  color: white;
+  padding: 4vw;
+}
+.art .brand {
+  padding: 0;
+  height: auto;
+}
+.art h1 {
+  font-size: clamp(30px, 3.5vw, 64px);
+  margin-top: 16vh;
+}
+.art p {
+  font-size: 16px;
+  line-height: 1.8;
+}
+.entry {
+  display: grid;
+  place-items: center;
+  padding: 32px 22px;
+}
+.entry form {
+  width: min(360px, 100%);
+  gap: 19px;
+}
+.entry label {
+  position: relative;
+}
+.entry input {
+  height: 46px;
+  margin-top: 9px;
+  padding-right: 40px;
+}
+.entry label button {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  color: #73798a;
+}
+.entry form div button,
+.logout {
+  display: inline;
+  color: var(--purple);
+}
+.entry form > button {
+  justify-content: center;
+  height: 46px;
+  margin: 0;
+}
+.demo {
+  border: 1px solid #dddfea;
+  border-radius: 8px;
+}
+.entry small {
+  text-align: center;
+  line-height: 1.7;
+}
+.account > div {
+  overflow-wrap: anywhere;
+}
+.logout {
+  margin-left: auto;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .signin {
+    display: block;
+  }
+  .art {
+    background: url(/mountains.svg) center 45% / cover;
+    padding: 22px;
+    height: 154px;
+  }
+  .art h1 {
+    font-size: 22px;
+    margin-top: 24px;
+  }
+  .art p {
+    display: none;
+  }
+}

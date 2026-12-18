@@ -2,11 +2,11 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import type { Data, Task } from "./model";
 
-let connection: DatabaseSync;
-export function db() {
-  if (connection) return connection;
+export function db(workspace: string) {
   mkdirSync("data", { recursive: true });
-  const sql = new DatabaseSync("data/flow.db");
+  const sql = new DatabaseSync(
+    workspace === "demo" ? "data/flow.db" : "data/" + workspace + ".db",
+  );
   sql.exec(`PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
     CREATE TABLE IF NOT EXISTS tasks(
@@ -135,7 +135,7 @@ export function db() {
       );
     }
     sql.exec("COMMIT");
-    return (connection = sql);
+    return sql;
   } catch (e) {
     sql.exec("ROLLBACK");
     sql.close();
@@ -143,8 +143,7 @@ export function db() {
   }
 }
 
-export function read(): Data {
-  const sql = db();
+export function read(sql: DatabaseSync): Data {
   const tasks = sql
     .prepare(
       `SELECT t.*, COALESCE((SELECT json_group_array(json_object('text',text,'time',time) ORDER BY id)

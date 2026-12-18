@@ -1,8 +1,16 @@
+import { currentUser } from "../auth";
 import { db, read } from "../db";
 import { tags, people, levels, states } from "../model";
 export const dynamic = "force-dynamic";
-export function GET() {
-  return Response.json(read());
+export async function GET() {
+  const user = await currentUser();
+  if (!user) return Response.json({}, { status: 401 });
+  const sql = db(user.id);
+  try {
+    return Response.json({ ...read(sql), workspace: user.id });
+  } finally {
+    sql.close();
+  }
 }
 
 const valid = (s: unknown, max: number): s is string =>
@@ -16,7 +24,21 @@ export async function POST(req: Request) {
     return error();
   const t = await req.json().catch(() => null);
   if (!t) return error();
-  const sql = db();
+  const user = await currentUser();
+  if (!user || user.id !== t.workspace) return error("请重新登录", 401);
+  const sql = db(user.id);
+  try {
+    return write(sql, t);
+  } finally {
+    sql.close();
+  }
+}
+function write(
+  sql: ReturnType<typeof db>,
+  t: import("../model").Task & { action: string; name: string; note: string },
+) {
+  const error = (message = "请检查输入内容", status = 400) =>
+    Response.json({ message }, { status });
   if (t.action === "project") {
     if (!valid(t.name, 30)) return error();
     const result = sql
@@ -24,7 +46,7 @@ export async function POST(req: Request) {
       .run(t.name.trim());
     if (!result.changes) return error("项目名已存在");
     return Response.json({
-      ...read(),
+      ...read(sql),
       created: Number(result.lastInsertRowid),
     });
   }
@@ -103,5 +125,5 @@ export async function POST(req: Request) {
     sql.exec("ROLLBACK");
     throw e;
   }
-  return Response.json(read());
+  return Response.json(read(sql));
 }
