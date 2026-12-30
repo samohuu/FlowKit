@@ -64,6 +64,7 @@ export function Assist({
   );
 }
 export function Goals({
+  preset,
   user,
   data,
   journal,
@@ -73,6 +74,7 @@ export function Goals({
   error,
   pending,
 }: {
+  preset: string;
   user: string;
   data: Data;
   journal: Journal;
@@ -137,6 +139,7 @@ export function Goals({
       </div>
       <div hidden={manual}>
         <DailyGoals
+          preset={preset}
           {...{ data, journal, user, sync, close, choose, error, pending }}
         />
       </div>

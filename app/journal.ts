@@ -1,3 +1,4 @@
+import { stageIndex } from "./templates";
 import { validSpan, validSteps, isJob } from "./goal-plan";
 import type { DatabaseSync } from "node:sqlite";
 import { dayKey, durations, validDate, shift, type Journal } from "./personal";
@@ -35,6 +36,7 @@ export function initJournal(sql: DatabaseSync, demo: boolean) {
  INSERT INTO timer VALUES(1,25,0,0,0,NULL);
  INSERT INTO habits(name) VALUES ('阅读 20 分钟'),('运动 30 分钟'),('写一篇日记');`);
   if (!demo) return;
+  const fresh = !sql.prepare("SELECT 1 FROM projects LIMIT 1").get();
   const projects = ["学习计划", "求职准备", "日常生活"].map((name) => {
     sql.prepare("INSERT OR IGNORE INTO projects(name) VALUES(?)").run(name);
     return sql.prepare("SELECT id FROM projects WHERE name=?").get(name)!.id;
@@ -55,6 +57,40 @@ export function initJournal(sql: DatabaseSync, demo: boolean) {
         "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due) VALUES(?,?,'',0,?,?,?,?)",
       )
       .run(projects[p], title, tag, status, priority, shift(dayKey(), days));
+  if (!fresh) return;
+  // Only seed a new shared demo. Registered accounts and old workspaces stay untouched.
+  const mark = sql.prepare("INSERT INTO checks(habit,day) VALUES(?,?)");
+  const focus = sql.prepare(
+    "INSERT INTO focus(day,minutes,task) VALUES(?,?,?)",
+  );
+  const add = sql.prepare(
+    "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due,estimate) VALUES(?,?,'演示记录',0,?,3,1,?,30)",
+  );
+  const today = dayKey();
+  for (let i = 364; i > 0; i--) {
+    const d = shift(today, -i);
+    if ((i * 17 + Math.floor(i / 11)) % 13 < (i > 250 ? 9 : i > 130 ? 6 : 3))
+      continue;
+    mark.run(1, d);
+    if (i % 3 === 0) mark.run(2, d);
+    if (i % 7 < 3) mark.run(3, d);
+    if (i > 30) continue;
+    const p = i % 5 === 0 ? 2 : i % 2;
+    const title =
+      ["数据库练习", "模拟面试", "整理阅读笔记"][p] +
+      " · 第 " +
+      (31 - i) +
+      " 天";
+    const t = add.run(projects[p], title, 6 + p, d).lastInsertRowid;
+    sql.prepare("UPDATE tasks SET finished=? WHERE id=?").run(d, t);
+    focus.run(d, [15, 25, 45, 60][i % 4], t);
+    if ([4, 10, 14, 22, 29].includes(i))
+      sql
+        .prepare(
+          "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due,estimate) VALUES(?,?,'演示记录',0,6,0,0,?,25)",
+        )
+        .run(projects[0], "复查第 " + (31 - i) + " 天的练习", d);
+  }
 }
 
 type Timer = Journal["timer"];
@@ -251,7 +287,7 @@ export function change(
         )
         .run(project, goal.trim(), day, days, minutes);
       const add = sql.prepare(
-        "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due,estimate) VALUES(?,?,?,0,?,0,1,?,?)",
+        "INSERT INTO tasks(project,title,body,owner,tag,status,priority,due,estimate,phase) VALUES(?,?,?,0,?,0,?,?,?,?)",
       );
       for (const [i, steps] of rows.entries()) {
         for (const step of steps) {
@@ -259,9 +295,11 @@ export function change(
             project,
             step.title.trim(),
             step.detail.trim(),
-            isJob(goal) ? 7 : 6,
+            isJob(goal) ? 7 : /阅读习惯|读完|读书/.test(goal) ? 9 : 6,
+            step === steps[Math.floor(steps.length / 2)] ? 2 : 1,
             shift(day, i),
             step.minutes,
+            stageIndex(i, days),
           );
         }
       }

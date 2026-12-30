@@ -14,3 +14,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+
+      - run: npm run test:browser
+      - run: docker compose up --build --wait --wait-timeout 120
+      - run: curl -fsS http://127.0.0.1:3100/about -o /dev/null
+      - if: always()
+        run: docker compose down

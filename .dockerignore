@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!next.config.mjs
+!tsconfig.json
+!app/
+!app/**
+!public/
+!public/**
+!scripts/
+!scripts/**

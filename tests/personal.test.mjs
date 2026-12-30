@@ -307,6 +307,7 @@ run("剩余任务按工作日重排，预算约束、撤销与版本冲突", asy
   const reordered = await (await command(before, "reflow")).json();
   assert.deepEqual(reordered.tasks[0], before.tasks[0]);
   assert.equal(reordered.plans[0].canUndo, 1);
+  assert.equal(reordered.plans[0].weekdaysOnly, 1);
   const load = new Map();
   for (const t of reordered.tasks) {
     assert.ok(![0, 6].includes(new Date(t.due).getUTCDay()));
@@ -422,4 +423,134 @@ run("旧数据库迁移保留任务、说明、完成时间和已有项目", asy
   assert.equal(data.tasks[0].finished, "2026-10-02");
   assert.equal(data.projects[0].name, "旧版安排");
   assert.deepEqual(await read(), data);
+});
+
+run("专项模板按天拆解，短时和跨月场景保持每日预算", async () => {
+  const a = await account();
+  for (const [text, days, minutes, match] of [
+    ["备考英语四级", 60, 90, /听力/],
+    ["考研复习", 90, 180, /专业课/],
+    ["学习 Python", 30, 60, /消费统计/],
+    ["养成阅读习惯", 21, 30, /书评/],
+    ["完成课程设计", 14, 120, /评分表/],
+    ["算法刷题", 30, 75, /动态规划/],
+  ]) {
+    const response = await a.send("/assist", {
+      mode: "daily",
+      day: "2099-01-29",
+      text,
+      days,
+      minutes,
+    });
+    assert.equal(response.status, 200);
+    const { rows } = await response.json();
+    assert.equal(rows.length, days);
+    assert.match(JSON.stringify(rows), match);
+    for (const row of rows) {
+      assert.equal(row.length, minutes < 45 ? 1 : 3);
+      assert.equal(
+        row.reduce((sum, t) => sum + t.minutes, 0),
+        minutes,
+      );
+      assert.ok(
+        row.every((x) => x.title.length <= 80 && x.detail.length <= 500),
+      );
+    }
+  }
+});
+run("固定期限反算最小预算，核心优先填满空档并支持完整撤销", async () => {
+  const a = await account();
+  const goal = "算法刷题",
+    day = "2099-02-01",
+    days = 4,
+    minutes = 120;
+  const { rows } = await (
+    await a.send("/assist", { mode: "daily", text: goal, day, days, minutes })
+  ).json();
+  const { data, created: id } = await (
+    await a.send("/personal", {
+      action: "schedule",
+      name: goal,
+      goal,
+      day,
+      days,
+      minutes,
+      rows,
+    })
+  ).json();
+  const send = (d, strategy, from = day, action = "reflow") =>
+    a.send("/projects", {
+      action,
+      id,
+      version: d.projects.find((p) => p.id === id).version,
+      stamp: JSON.stringify(d.tasks.map((t) => [t.id, t.version])),
+      from,
+      budget: 90,
+      weekdaysOnly: false,
+      strategy,
+    });
+  assert.equal((await send(data, "bad")).status, 400);
+  assert.equal((await send(data, "priority", "2099-02-05")).status, 400);
+  const deadline = await (await send(data, "deadline", "2099-02-03")).json();
+  assert.equal(deadline.plans[0].minutes, 240);
+  assert.ok(
+    deadline.tasks.every((t) => t.due >= "2099-02-03" && t.due <= "2099-02-04"),
+  );
+  const restored = await (await send(deadline, "deadline", day, "undo")).json();
+  const priority = await (await send(restored, "priority")).json();
+  assert.equal(priority.tasks.filter((t) => !t.due).length, 4);
+  assert.ok(
+    priority.tasks.filter((t) => t.priority === 2).every((t) => !!t.due),
+  );
+  assert.deepEqual(
+    priority.tasks.map((t) => t.phase),
+    data.tasks.map((t) => t.phase),
+  );
+  for (const date of new Set(
+    priority.tasks.map((t) => t.due).filter(Boolean),
+  )) {
+    assert.equal(
+      priority.tasks
+        .filter((t) => t.due === date)
+        .reduce((n, t) => n + t.estimate, 0),
+      90,
+    );
+  }
+  const back = await (await send(priority, "priority", day, "undo")).json();
+  assert.deepEqual(
+    back.tasks.map((t) => t.due),
+    data.tasks.map((t) => t.due),
+  );
+  assert.deepEqual(back.plans, data.plans);
+});
+run("最近操作按账号隔离，排除失败请求和私人内容", async () => {
+  const a = await account(),
+    b = await account();
+  const history = (cookie, id) =>
+    fetch(base + "/api/activity", { headers: { cookie, "x-workspace": id } });
+  assert.equal((await history(b.cookie, a.workspace)).status, 401);
+  assert.equal((await history("", a.workspace)).status, 401);
+  const secret = crypto.randomUUID();
+  await a.send("/personal", {
+    action: "note",
+    id: 0,
+    revision: 0,
+    name: "私密",
+    body: secret,
+  });
+  await a.send("/personal", {
+    action: "note",
+    id: 0,
+    revision: 0,
+    name: "",
+    body: secret,
+  });
+  const { items } = await (await history(a.cookie, a.workspace)).json();
+  assert.equal(items.length, 1);
+  assert.equal(items[0].label, "保存笔记");
+  assert.ok(!JSON.stringify(items).includes(secret));
+  assert.deepEqual(
+    (await (await history(b.cookie, b.workspace)).json()).items,
+    [],
+  );
 });

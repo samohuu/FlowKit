@@ -1,8 +1,9 @@
+import { endpoint } from "../../endpoint";
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { authDB, switchSession, reserveAttempt } from "../../auth";
 const derive = promisify(scrypt);
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const fail = (message: string, status = 400) =>
     Response.json({ message }, { status });
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
@@ -66,3 +67,5 @@ export async function POST(req: Request) {
   await switchSession(id);
   return Response.json({ id });
 }
+
+export const POST = endpoint(handlePOST);

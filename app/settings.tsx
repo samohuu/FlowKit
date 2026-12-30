@@ -22,6 +22,25 @@ export function Settings({
     [busy, lock] = useState(false);
   const [message, report] = useState(""),
     [error, warn] = useState("");
+  const [history, showHistory] = useState<
+    { id: number; label: string; at: number }[]
+  >([]);
+  const [logStatus, status] = useState("");
+  async function logs() {
+    status("正在读取…");
+    try {
+      const res = await fetch("/api/activity", {
+        headers: { "x-workspace": user.id },
+        cache: "no-store",
+      });
+      if (!res.ok) throw Error();
+      const { items } = await res.json();
+      showHistory(items);
+      status(items.length ? "" : "暂无操作记录");
+    } catch {
+      status("暂时无法读取，请重新打开。");
+    }
+  }
   const demo = user.id === "demo";
   useEffect(() => {
     dialog.current?.showModal();
@@ -172,6 +191,26 @@ export function Settings({
       )}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
+      <details
+        onToggle={(e) => {
+          if (e.currentTarget.open) void logs();
+        }}
+      >
+        <summary>最近操作记录</summary>
+        <div className="events">
+          {logStatus ||
+            history.map((h) => (
+              <div key={h.id}>
+                <span>{h.label}</span>
+                <small>
+                  {new Date(h.at).toLocaleString("zh-CN", {
+                    timeZone: "Asia/Shanghai",
+                  })}
+                </small>
+              </div>
+            ))}
+        </div>
+      </details>
       <h3>个人数据</h3>
       <p>
         保存当前页面中的任务、计划、笔记、打卡和专注记录。导出文件包含个人内容，请妥善保管。

@@ -42,7 +42,12 @@ try {
     process.execPath,
     process.argv.includes("--browser")
       ? ["tests/browser.mjs"]
-      : ["--test", "tests/tasks.test.mjs", "tests/personal.test.mjs"],
+      : [
+          "--test",
+          "tests/tasks.test.mjs",
+          "tests/personal.test.mjs",
+          "tests/snapshot.test.mjs",
+        ],
     { env: { ...process.env, TEST_URL: url }, stdio: "inherit" },
   );
   const [code] = await once(child, "exit");

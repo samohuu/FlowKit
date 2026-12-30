@@ -1,7 +1,8 @@
+import { endpoint } from "../../endpoint";
 import { validSpan, splitTime, validSteps } from "../../goal-plan";
 import { localPlan } from "../../local-plan";
 import { currentUser } from "../../auth";
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const fail = (message: string, status = 400) =>
     Response.json({ message }, { status });
   if (req.headers.get("content-type") !== "application/json")
@@ -117,3 +118,5 @@ export async function POST(req: Request) {
     return fail("模型调用失败或返回格式不符，请检查配置后重试。", 502);
   }
 }
+
+export const POST = endpoint(handlePOST);

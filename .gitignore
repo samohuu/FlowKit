@@ -7,3 +7,8 @@ next-env.d.ts
 data/
 *.log
 .DS_Store
+
+backups/
+*.db
+*.db-*
+*.sqlite*

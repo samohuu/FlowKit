@@ -1,3 +1,4 @@
+import { Ring, forecast } from "./insights";
 import { Assist } from "./goals";
 import { useState, useEffect, useMemo } from "react";
 import {
@@ -465,6 +466,25 @@ export function Plan(props: PlanProps) {
       list: data.tasks.filter((t) => t.project === p.project),
     }))
     .reverse();
+  const alert = useMemo(
+    () =>
+      data.plans
+        .map((p) => {
+          const f = forecast(
+            data.tasks.filter((t) => t.project === p.project),
+            p,
+            j.today,
+          );
+          return {
+            ...p,
+            ...f,
+            name: data.projects.find((x) => x.id === p.project)?.name,
+          };
+        })
+        .filter((f) => f.late || f.delay)
+        .sort((a, b) => b.late - a.late)[0],
+    [data, j.today],
+  );
   function row(t: Task, late = false) {
     return (
       <div className="scheduleRow" key={t.id}>
@@ -546,6 +566,18 @@ export function Plan(props: PlanProps) {
             </span>
           </div>
         </div>
+      )}
+      {!calendar && alert && (
+        <button className="risk" onClick={() => choose(alert.project)}>
+          <Activity />
+          <span>
+            <b>
+              {alert.name} · {alert.late ? alert.late + " 项逾期" : "预计延期"}
+            </b>
+            <small>{alert.message}</small>
+          </span>
+          查看计划 <ArrowUpRight />
+        </button>
       )}
       <div className="dashboard">
         <div className="stack">
@@ -697,22 +729,15 @@ export function Plan(props: PlanProps) {
                     className="goalMeter"
                     onClick={() => choose(p.project)}
                   >
-                    <b>
-                      {p.name}
+                    <div className="meterLine">
+                      <Ring done={complete} total={p.list.length} />
+                      <span>
+                        {p.name}
+                        <small>
+                          {complete}/{p.list.length} 项已完成
+                        </small>
+                      </span>
                       <ArrowUpRight />
-                    </b>
-                    <div className="dayProgress">
-                      <div>
-                        <i
-                          style={{
-                            width:
-                              (complete * 100) / (p.list.length || 1) + "%",
-                          }}
-                        />
-                      </div>
-                      <small>
-                        {complete}/{p.list.length} 项
-                      </small>
                     </div>
                     {late > 0 && (
                       <small className="danger">

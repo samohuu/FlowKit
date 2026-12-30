@@ -1,4 +1,6 @@
 "use client";
+import { Analytics, Gallery } from "./insights";
+import { LayoutGrid, ChartSpline } from "lucide-react";
 import { ProjectTools, Archived } from "./project-tools";
 import { Settings } from "./settings";
 import { Settings2 } from "lucide-react";
@@ -64,6 +66,7 @@ export default function Board({
   const people = [user.name];
   const noteGuard = useRef(false);
   const [goals, setGoals] = useState(false);
+  const [preset, selectPreset] = useState("");
   const pages = [
     "全部任务",
     "我的一天",
@@ -71,6 +74,8 @@ export default function Board({
     "习惯打卡",
     "我的笔记",
     "每周回顾",
+    "数据分析",
+    "模板中心",
   ];
   const menu = [
     Sun,
@@ -79,6 +84,8 @@ export default function Board({
     Flame,
     BookOpen,
     ChartNoAxesColumn,
+    ChartSpline,
+    LayoutGrid,
   ];
   const [all, setData] = useState(initial),
     [archive, showArchive] = useState(false);
@@ -247,6 +254,24 @@ export default function Board({
         setMessage(result.message);
         return;
       }
+      if (
+        action === "save" &&
+        t?.status === 3 &&
+        t.id &&
+        data.tasks.find((x) => x.id === t.id)?.status !== 3
+      ) {
+        const rest = result.tasks.filter(
+          (x: Task) => x.project === t.project && x.status !== 3,
+        );
+        announce(
+          !rest.length
+            ? "目标达成！这个项目的任务已全部完成。"
+            : !rest.some((x: Task) => x.due === journal.today) &&
+                t.due === journal.today
+              ? "今天的项目任务已全部完成"
+              : "已完成 · " + t.title,
+        );
+      }
       setData(result);
       if (quickAdd) {
         setQuick("");
@@ -324,7 +349,7 @@ export default function Board({
           FlowKit
         </div>
         <h4>个人空间</h4>
-        {[1, 0, 2, 3, 4, 5].map((num, i) => {
+        {[1, 0, 2, 3, 4, 5, 6, 7].map((num, i) => {
           const Icon = menu[i];
           return (
             <button
@@ -549,6 +574,20 @@ export default function Board({
                 )
               }
             />
+          ) : project === -7 ? (
+            <Gallery
+              select={(value) => {
+                selectPreset(value);
+                setGoals(true);
+              }}
+            />
+          ) : project === -6 ? (
+            <Analytics
+              demo={user.id === "demo"}
+              data={all}
+              journal={journal}
+              choose={choose}
+            />
           ) : project === -3 ? (
             <Habits {...tools} />
           ) : project === -4 ? null : project === -5 ? (
@@ -711,13 +750,17 @@ export default function Board({
         </section>
         {goals && (
           <Goals
+            preset={preset}
             data={data}
             user={user.id}
             sync={sync}
             journal={journal}
             pending={tools.pending}
             error={tools.error}
-            close={() => setGoals(false)}
+            close={() => {
+              selectPreset("");
+              setGoals(false);
+            }}
             choose={choose}
           />
         )}

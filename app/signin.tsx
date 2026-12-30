@@ -118,6 +118,9 @@ export default function SignIn() {
             体验演示看板
           </button>
           <small>演示空间供本机访客共用，请用个人账号保存私人内容。</small>
+          <a href="/about" className="aboutLink">
+            了解 FlowKit 的使用方式 →
+          </a>
         </form>
       </div>
     </main>

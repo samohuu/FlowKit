@@ -7,6 +7,8 @@
     "start": "next start -H 127.0.0.1 -p 3100",
     "test:browser": "node tests/verify.mjs --browser",
     "verify": "npm run build && npm run check && node tests/verify.mjs",
+    "backup": "node scripts/snapshot.mjs backup",
+    "restore": "node scripts/snapshot.mjs restore",
     "check": "tsc --noEmit",
     "test": "node --test tests/tasks.test.mjs"
   },

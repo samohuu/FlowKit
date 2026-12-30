@@ -13,7 +13,7 @@ import {
   Clock3,
 } from "lucide-react";
 import type { Project, Data, Task, GoalPlan } from "./model";
-import { propose, taskStamp } from "./reschedule";
+import { propose, taskStamp, type Strategy } from "./reschedule";
 import { calendarText, download } from "./exports";
 import { shift, shortDay } from "./personal";
 
@@ -44,12 +44,29 @@ export function ProjectTools({
     [weekdaysOnly, skip] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, warn] = useState("");
+  const [strategy, pickStrategy] = useState<Strategy>("extend");
   const proposal =
     mode === "reflow"
-      ? propose(tasks, { from, budget, weekdaysOnly }, today)
+      ? propose(
+          tasks,
+          {
+            from,
+            budget: strategy === "deadline" ? (plan?.minutes ?? 120) : budget,
+            weekdaysOnly,
+            strategy,
+          },
+          today,
+          plan,
+        )
       : null;
   function open(next: Mode) {
     warn("");
+    if (next === "reflow") {
+      pickStrategy("extend");
+      setBudget(plan?.minutes ?? 120);
+      skip(Boolean(plan?.weekdaysOnly));
+      pick(plan && plan.start > today ? plan.start : today);
+    }
     show(next);
     rename(project.name);
     if (!modal.current?.open) modal.current?.showModal();
@@ -70,8 +87,9 @@ export function ProjectTools({
           action: mode,
           name,
           from,
-          budget,
+          budget: strategy === "deadline" ? plan?.minutes : budget,
           weekdaysOnly,
+          strategy,
         }),
       });
       const result = await res.json();
@@ -206,6 +224,23 @@ export function ProjectTools({
             )}
             {mode === "reflow" && plan && (
               <>
+                <div className="strategies">
+                  {(["extend", "deadline", "priority"] as const).map(
+                    (key, i) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={key === strategy}
+                        onClick={() => {
+                          warn("");
+                          pickStrategy(key);
+                        }}
+                      >
+                        {["按预算顺延", "守住截止日", "优先保核心"][i]}
+                      </button>
+                    ),
+                  )}
+                </div>
                 <div className="fields">
                   <label>
                     从哪天开始
@@ -224,7 +259,14 @@ export function ProjectTools({
                       min={15}
                       max={480}
                       required
-                      value={budget || ""}
+                      disabled={strategy === "deadline"}
+                      value={
+                        strategy === "deadline"
+                          ? typeof proposal === "object" && proposal
+                            ? proposal.budget
+                            : ""
+                          : budget || ""
+                      }
                       onChange={(e) => setBudget(+e.target.value)}
                     />
                   </label>
@@ -238,8 +280,12 @@ export function ProjectTools({
                   周六、周日不安排新任务
                 </label>
                 <small>
-                  仅重排本项目内有日期的未完成任务。保留顺序和已完成项，未估时任务按
-                  25 分钟计算。
+                  {strategy === "deadline"
+                    ? "按原顺序计算按期完成所需的最低每日预算。"
+                    : strategy === "priority"
+                      ? "高优先级先排，短任务可填入空档。放不下的任务转为未排期，可在每日计划底部重新安排。"
+                      : "按原顺序排完剩余任务，必要时顺延结束日。"}
+                  已完成和未排期任务不动，未估时按 25 分钟计算。
                 </small>
                 {typeof proposal === "string" ? (
                   <div role="alert">{proposal}</div>
@@ -247,7 +293,15 @@ export function ProjectTools({
                   proposal && (
                     <>
                       <div className="planInfo">
-                        <b>预计结束于 {proposal.end}</b>
+                        <b>
+                          {strategy === "extend" ? "预计结束于" : "截止日"}{" "}
+                          {proposal.end} · 每天 {proposal.budget} 分钟
+                        </b>
+                        {proposal.deferred > 0 && (
+                          <p role="status">
+                            {proposal.deferred} 项将转为未排期，内容保留
+                          </p>
+                        )}
                         <div>
                           <Clock3 />
                           {proposal.effort} 分钟 · {proposal.moves.length}{" "}
@@ -263,14 +317,16 @@ export function ProjectTools({
                             </span>
                             <small>
                               {shortDay(m.before)} <ArrowRight />{" "}
-                              {shortDay(m.after)}
+                              {m.after ? shortDay(m.after) : "未排期"}
                             </small>
                           </div>
                         ))}
                       </div>
-                      {!proposal.moves.length && budget === plan.minutes && (
-                        <small>当前安排已符合条件，无需变动。</small>
-                      )}
+                      {!proposal.moves.length &&
+                        proposal.budget === plan.minutes &&
+                        Boolean(plan.weekdaysOnly) === weekdaysOnly && (
+                          <small>当前安排已符合条件，无需变动。</small>
+                        )}
                     </>
                   )
                 )}
@@ -293,7 +349,8 @@ export function ProjectTools({
                   !!(
                     proposal &&
                     !proposal.moves.length &&
-                    budget === plan?.minutes
+                    proposal.budget === plan?.minutes &&
+                    Boolean(plan?.weekdaysOnly) === weekdaysOnly
                   )
                 }
               >

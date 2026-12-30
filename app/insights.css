@@ -1,0 +1,565 @@
+.insights,
+.aboutPage {
+  max-width: 1230px;
+  margin: auto;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.insights h1,
+.aboutPage h1 {
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+.insights small,
+.insights p,
+.meterLine small,
+.forecast small,
+.insights summary,
+.milestones small {
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.introTitle p {
+  margin: 8px 0 0;
+}
+.pills,
+.strategies,
+.milestones,
+.analysisTitle,
+.meterLine,
+.forecast,
+.risk,
+.heatInfo,
+.courseArt,
+.tempo,
+.aboutPage nav,
+.aboutPage a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.analysisTitle,
+.courseArt,
+.heatInfo,
+.aboutPage nav {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pills,
+.strategies {
+  gap: 4px;
+  background: var(--raised, #ecedf5);
+  border-radius: 11px;
+  padding: 4px;
+  width: fit-content;
+  flex-wrap: wrap;
+}
+.pills button,
+.strategies button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  justify-content: center;
+}
+.pills [aria-pressed="true"],
+.strategies [aria-pressed="true"] {
+  background: var(--box, white);
+  color: var(--purple);
+  font-weight: bold;
+  box-shadow: 0 2px 6px #1b184010;
+}
+.strategies {
+  width: 100%;
+  flex-wrap: nowrap;
+}
+.strategies button {
+  flex: 1;
+  padding: 9px 2px;
+}
+.catalog,
+.twin,
+.figures,
+.story {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.course.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 12px;
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.course:hover {
+  transform: translateY(-3px);
+  border-color: var(--purple);
+}
+.tint0 {
+  --swatch: #7654e5;
+}
+.tint1 {
+  --swatch: #0a9988;
+}
+.tint2 {
+  --swatch: #dc7843;
+}
+.tint3 {
+  --swatch: #4177db;
+}
+.courseArt svg,
+.story svg {
+  background: color-mix(in srgb, var(--swatch, var(--purple)) 12%, transparent);
+  color: var(--swatch, var(--purple));
+  padding: 11px;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+.course b {
+  font-size: 18px;
+}
+.tempo,
+.phaseNames,
+.use {
+  font-size: 13px;
+}
+.tempo {
+  gap: 6px;
+}
+.tempo svg {
+  width: 15px;
+  color: var(--muted);
+}
+.tempo svg + svg {
+  margin-left: 9px;
+}
+.phaseNames {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.use {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--purple);
+}
+.twin {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.figures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.figures .panel {
+  padding: 18px 22px;
+}
+.figures small,
+.heat small {
+  font-size: 13px;
+}
+.figures b {
+  font-size: 28px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.trend {
+  display: flex;
+  align-items: end;
+  margin: 24px 0 12px;
+  min-height: 147px;
+  gap: 3px;
+}
+.trend button {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 5px;
+}
+.trend small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.trend i {
+  border-radius: 5px 5px 1px 1px;
+  background: color-mix(in srgb, var(--purple) 48%, transparent);
+  width: 68%;
+}
+.trend button:is(:hover, [aria-pressed="true"]) i {
+  background: var(--purple);
+}
+.trend button[aria-pressed="true"] small {
+  color: var(--purple);
+}
+.insights .hint,
+.compareTime {
+  display: block;
+  font-size: 13px;
+  line-height: 1.75;
+  padding: 15px;
+  border-radius: 10px;
+  background: var(--raised, #f7f6ff);
+  margin: 18px 0 0;
+  text-align: left;
+}
+.insights .allocation {
+  grid-template-columns: 1fr auto;
+}
+.heatScroll {
+  overflow-x: auto;
+  padding: 5px 3px 10px;
+  margin: 14px -3px 4px;
+}
+.heatGrid {
+  display: grid;
+  gap: 4px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 1fr);
+  grid-auto-columns: 1fr;
+  min-width: 795px;
+}
+.heatGrid button,
+.heatInfo i {
+  border-radius: 3px;
+  aspect-ratio: 1;
+}
+.heatGrid button:is(:hover, [aria-pressed="true"]) {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+}
+.shade0 {
+  background: var(--raised, #edeef6);
+}
+.shade1 {
+  background: #d5caff;
+}
+.shade2 {
+  background: #ac97f9;
+}
+.shade3 {
+  background: #866aed;
+}
+.shade4 {
+  background: #593ac3;
+}
+.heatInfo small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.heatInfo i {
+  display: inline-block;
+  width: 12px;
+}
+.heat .panelTop small,
+.meterLine svg,
+.forecast svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.forecast,
+.risk {
+  width: 100%;
+  text-align: left;
+  margin: 14px 0;
+}
+.forecast small,
+.meterLine small,
+.milestones small,
+.risk small {
+  display: block;
+}
+.forecast span,
+.risk span,
+.meterLine span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.risk {
+  background: var(--raised, #fff4e6);
+  color: var(--lavender, #944b15);
+  border-radius: 13px;
+  padding: 15px 20px;
+  white-space: nowrap;
+}
+.risk span {
+  flex: 1;
+  white-space: normal;
+}
+.risk small {
+  margin-top: 6px;
+}
+.risk svg {
+  flex-shrink: 0;
+}
+.goalRing {
+  display: grid;
+  place-items: center;
+  height: 50px;
+  width: 50px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.goalRing b {
+  display: grid;
+  place-items: center;
+  justify-content: center;
+  width: 41px;
+  height: 41px;
+  background: var(--box, white);
+  font-size: 12px;
+  border-radius: 50%;
+  color: var(--purple);
+}
+.insights summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.milestones {
+  align-items: stretch;
+  margin: 20px 0 6px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+.milestones button {
+  font-size: 13px;
+  text-align: left;
+  line-height: 1.7;
+  padding: 10px;
+  background: var(--raised, #f7f8fc);
+  border-radius: 10px;
+}
+.milestones i {
+  background: var(--box, white);
+  color: var(--purple);
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.milestones .reached i {
+  background: #138b72;
+  color: white;
+}
+.aboutLink,
+.aboutPage a {
+  text-decoration: none;
+  color: var(--purple);
+  font-weight: bold;
+  font-size: 14px;
+  text-align: center;
+}
+.aboutPage {
+  padding: 0 4% 32px;
+  max-width: 1400px;
+}
+.aboutPage a svg {
+  width: 17px;
+}
+.vista {
+  overflow: hidden;
+  padding: clamp(28px, 5vw, 78px);
+  border-radius: 26px;
+  background: #eeeaff url(/dawn.svg) right bottom/auto 100% no-repeat;
+  color: #2d275a;
+}
+.vista small {
+  color: #654cbd;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+.vista h1 {
+  font-size: clamp(26px, 3.6vw, 54px);
+  margin: 16px 0;
+}
+.vista p,
+.story p,
+.story li,
+.aboutPage footer {
+  line-height: 1.8;
+}
+.vista a {
+  width: fit-content;
+  background: #644de0;
+  color: white;
+  border-radius: 12px;
+  margin-top: 24px;
+  padding: 13px 24px;
+}
+.story > div {
+  padding: 20px;
+}
+.story h2 {
+  font-size: 18px;
+}
+.story ul {
+  padding: 0;
+  list-style: none;
+}
+.story li {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 13px;
+}
+.story p,
+.aboutPage footer {
+  color: var(--muted);
+}
+.aboutPage footer {
+  text-align: center;
+  font-size: 13px;
+}
+.focusNotice {
+  max-width: calc(100% - 48px);
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .focusNotice,
+  .insights,
+  .routeView {
+    animation: comeIn 0.22s ease-out;
+  }
+  .scheduleRow .checked,
+  .milestones .reached i {
+    animation: celebrate 0.32s ease-out;
+  }
+  @keyframes comeIn {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+  @keyframes celebrate {
+    50% {
+      transform: scale(1.27);
+      box-shadow: 0 0 0 7px #866aed22;
+    }
+  }
+}
+@media (max-width: 1180px) {
+  .catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .twin {
+    grid-template-columns: 1fr;
+  }
+  .vista {
+    background-size: auto 70%;
+  }
+}
+@media (max-width: 900px) {
+  .story {
+    grid-template-columns: 1fr;
+  }
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .vista {
+    padding-bottom: 155px;
+    background-size: auto 165px;
+  }
+}
+@media (max-width: 640px) {
+  .insights {
+    gap: 13px;
+  }
+  .catalog {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .pills button {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+  .insights h1 {
+    font-size: 22px;
+  }
+  .insights .panel {
+    padding: 15px;
+  }
+  .trend small {
+    font-size: 10px;
+  }
+  .trend button:nth-child(even) small:last-child {
+    visibility: hidden;
+  }
+  .heatInfo small {
+    font-size: 12px;
+  }
+  .milestones {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strategies button {
+    font-size: 12px;
+  }
+  .goalHead > div {
+    gap: 9px;
+  }
+  .risk {
+    font-size: 12px;
+    gap: 6px;
+    padding: 12px;
+  }
+  .aboutPage .brand {
+    font-size: 20px;
+    padding-left: 0;
+  }
+  .aboutPage a {
+    font-size: 12px;
+  }
+}
+
+.events {
+  max-height: 210px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.events > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 13px;
+}
+
+.months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  min-width: 795px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.months span {
+  min-width: 0;
+  white-space: nowrap;
+}
+.heatGrid button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+}
+@media (min-width: 901px) {
+  .vista {
+    background-image:
+      linear-gradient(to right, #eeeaffb3, transparent 62%), url(/dawn.svg);
+    background-size:
+      100% 100%,
+      auto 100%;
+  }
+}

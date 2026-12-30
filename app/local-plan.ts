@@ -1,3 +1,4 @@
+import { lesson } from "./courses";
 import { direction, isJob, splitTime, type Step } from "./goal-plan";
 
 type Item = [string, string];
@@ -597,7 +598,10 @@ export function localPlan(goal: string, count: number, minutes: number) {
                 : 7 + ((index - 29) % 22);
       trio = jobs[n];
       if (n === 3 && minutes < 45) trio = [trio[0], trio[2], trio[1]];
-    } else trio = practice(goal, index, count);
+    } else
+      trio =
+        (lesson(goal, index, count) as Trio | undefined) ??
+        practice(goal, index, count);
     const steps: Step[] = trio.map(([title, detail], i) => ({
       title,
       detail,

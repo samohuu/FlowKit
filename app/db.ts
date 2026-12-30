@@ -11,6 +11,7 @@ export function db(workspace: string) {
     join(dir, workspace === "demo" ? "flow.db" : workspace + ".db"),
   );
   sql.exec(`PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, label TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
     CREATE TABLE IF NOT EXISTS plans(
       project INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
@@ -19,7 +20,7 @@ export function db(workspace: string) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, project INTEGER NOT NULL REFERENCES projects(id),
       title TEXT NOT NULL, body TEXT NOT NULL, owner INTEGER NOT NULL, tag INTEGER NOT NULL,
       status INTEGER NOT NULL, priority INTEGER NOT NULL, due TEXT NOT NULL,
-      cover INTEGER DEFAULT 0, version INTEGER DEFAULT 1);
+      cover INTEGER DEFAULT 0, version INTEGER DEFAULT 1,estimate INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, task INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
       text TEXT NOT NULL, time TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS comments_by_task ON comments(task,id);
@@ -70,6 +71,24 @@ export function db(workspace: string) {
         if (prefix)
           migrate.run(+prefix[1], body.slice(prefix[0].length), row.id);
       }
+    }
+    if (
+      !sql
+        .prepare(
+          "SELECT 1 FROM pragma_table_info('plans') WHERE name='weekdaysOnly'",
+        )
+        .get()
+    ) {
+      sql.exec(
+        "ALTER TABLE plans ADD COLUMN weekdaysOnly INTEGER NOT NULL DEFAULT 0",
+      );
+    }
+    if (
+      !sql
+        .prepare("SELECT 1 FROM pragma_table_info('tasks') WHERE name='phase'")
+        .get()
+    ) {
+      sql.exec("ALTER TABLE tasks ADD COLUMN phase INTEGER");
     }
     if (!sql.prepare("SELECT id FROM projects LIMIT 1").get())
       sql.exec(

@@ -1,3 +1,5 @@
+import { endpoint } from "../../endpoint";
+import { record } from "../../activity";
 import { currentUser } from "../../auth";
 import { db, read } from "../../db";
 import { dayKey } from "../../personal";
@@ -9,7 +11,7 @@ import {
   taskStamp,
 } from "../../reschedule";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const error = (message: string, status = 400) =>
     Response.json({ message }, { status });
   if (req.headers.get("content-type") !== "application/json")
@@ -64,15 +66,25 @@ export async function POST(req: Request) {
         "UPDATE tasks SET due=?,version=version+1 WHERE id=? AND project=?",
       );
       const span = sql.prepare(
-        "UPDATE plans SET start=?,days=?,minutes=? WHERE project=?",
+        "UPDATE plans SET start=?,days=?,minutes=?,weekdaysOnly=? WHERE project=?",
       );
       if (v.action === "reflow") {
-        const next = propose(tasks, v as Choices, dayKey());
+        const next = propose(tasks, v as Choices, dayKey(), plan);
         if (typeof next === "string") return fail(next);
-        if (!next.moves.length && plan.minutes === v.budget)
+        if (
+          !next.moves.length &&
+          plan.minutes === next.budget &&
+          Boolean(plan.weekdaysOnly) === v.weekdaysOnly
+        )
           return fail("排期没有变化。");
         for (const move of next.moves) update.run(move.after, move.id, id);
-        span.run(next.start, next.days, v.budget, id);
+        span.run(
+          next.start,
+          next.days,
+          next.budget,
+          Number(v.weekdaysOnly),
+          id,
+        );
         const stamp = taskStamp(
           read(sql).tasks.filter((t) => t.project === id),
         );
@@ -89,11 +101,18 @@ export async function POST(req: Request) {
           return fail("重排后任务已变更，无法安全撤销。请重新排期。", 409);
         const prev = JSON.parse(String(history.previous)) as UndoData;
         for (const move of prev.moves) update.run(move.before, move.id, id);
-        span.run(prev.start, prev.days, prev.minutes, id);
+        span.run(
+          prev.start,
+          prev.days,
+          prev.minutes,
+          prev.weekdaysOnly ?? 0,
+          id,
+        );
         sql.prepare("DELETE FROM reschedules WHERE project=?").run(id);
       }
     } else return fail("未知操作");
     sql.prepare("UPDATE projects SET version=version+1 WHERE id=?").run(id);
+    record(sql, v.action);
     const result = read(sql);
     sql.exec("COMMIT");
     return Response.json(result);
@@ -101,3 +120,5 @@ export async function POST(req: Request) {
     sql.close();
   }
 }
+
+export const POST = endpoint(handlePOST);

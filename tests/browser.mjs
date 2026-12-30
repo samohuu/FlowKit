@@ -24,7 +24,10 @@ try {
     page.locator("aside").getByText(name, { exact: true }).click();
   const snap = async (name, locator = page) => {
     if (process.env.FLOW_SCREENSHOTS === "1")
-      await locator.screenshot({ path: "docs/" + name + ".png" });
+      await locator.screenshot({
+        animations: "disabled",
+        path: "docs/" + name + ".png",
+      });
   };
   const fit = async (width) => {
     await page.setViewportSize({ width, height: width < 600 ? 820 : 1000 });
@@ -46,6 +49,12 @@ try {
   };
   await boot();
   await snap("login");
+  await page.getByText("了解 FlowKit 的使用方式", { exact: false }).click();
+  await page.getByText("按进度调整", { exact: false }).waitFor();
+  await snap("about");
+  await fit(320);
+  await fit(1440);
+  await boot();
   await click("立即注册");
   const email = crypto.randomUUID() + "@example.test";
   await page.locator("input[name=name]").fill("小林");
@@ -56,6 +65,19 @@ try {
   await fit(320);
   await fit(1440);
   await snap("start");
+  await nav("模板中心");
+  await snap("templates");
+  await fit(320);
+  await click("备考");
+  assert.equal(await page.locator(".course").count(), 2);
+  await page.getByText("备考英语四级", { exact: true }).click();
+  assert.equal(await page.getByLabel("计划天数").inputValue(), "60");
+  await click("生成每日计划");
+  await page.locator(".scrollPlan").waitFor();
+  assert.match(await page.locator(".scrollPlan").textContent(), /阅读|听力/);
+  await click("关闭", page.locator("dialog[open]"));
+  await fit(1440);
+  await nav("我的一天");
   await click("输入目标，生成每日计划");
   for (const [text, d, m] of [
     ["两周学前端，每天一个半小时", 14, 90],
@@ -103,7 +125,18 @@ try {
     (await page.locator(".remainingEffort").first().textContent()).trim(),
     "余约 90 分钟",
   );
+  await page.locator(".focusNotice").click();
+  await snap("timeline");
+  await page.locator(".milestones button").last().click();
+  await page.getByLabel("下一组日期").waitFor();
+  await page.locator(".milestones button").first().click();
   await click("调整排期");
+  await click("守住截止日");
+  assert.equal(await page.getByLabel("每天可用分钟").isDisabled(), true);
+  await click("优先保核心");
+  await page.getByLabel("每天可用分钟").fill("60");
+  await page.getByText(/项将转为未排期/).waitFor();
+  await click("按预算顺延");
   await page.getByLabel("每天可用分钟").fill("90");
   await page.getByLabel("周六、周日不安排新任务").check();
   await page.locator(".moves div").first().waitFor();
@@ -151,7 +184,30 @@ try {
     .waitFor();
   await page.locator(".welcome").click();
   await snap("personal");
+  await nav("数据分析");
+  await click("近 7 天");
+  await page.locator(".heatGrid button").last().click();
+  assert.match(
+    await page.locator(".heatInfo").textContent(),
+    /完成 1 项.*打卡 1 次/,
+  );
+
+  await fit(320);
+  await page.locator(".heatGrid button").last().press("ArrowLeft");
+  assert.equal(
+    await page
+      .locator(".heatGrid button")
+      .nth(357)
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await click("近 90 天");
+  await fit(375);
+  await fit(1440);
+  await nav("我的一天");
   await click("个人设置");
+  await page.getByText("最近操作记录").click();
+  await page.locator(".events").getByText("生成目标计划").waitFor();
   await click("深色");
   await click("关闭", page.locator("dialog[open]"));
   await boot();
@@ -196,9 +252,15 @@ try {
   await click("关闭", page.locator("dialog[open]"));
   await click("退出");
   await page.getByText("欢迎回来").waitFor();
+  await Promise.all([page.waitForEvent("load"), click("体验演示看板")]);
+  await page.waitForLoadState("networkidle");
+  await nav("数据分析");
+  await page.getByText("含演示数据").waitFor();
+  await page.locator(".allocation").first().waitFor();
+  await snap("analytics");
   assert.deepEqual(errors, []);
   console.log(
-    "浏览器验收通过：注册、排期、重排与撤销、日历导出、移动布局、外观、草稿、归档恢复、数据导出、退出",
+    "浏览器验收通过：介绍页、注册、模板、阶段导航、三种排期预览与撤销、日历、分析和热力图、移动布局、外观、操作记录、草稿、归档恢复、数据导出、演示空间",
   );
 } finally {
   await browser.close();

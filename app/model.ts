@@ -19,6 +19,7 @@ export type Task = {
   project: number;
   title: string;
   body: string;
+  phase?: number | null;
   finished?: string | null;
   tag: number;
   status: number;
@@ -39,6 +40,7 @@ export type GoalPlan = {
   project: number;
   goal: string;
   canUndo: number;
+  weekdaysOnly: number;
   start: string;
   days: number;
   minutes: number;

@@ -1,3 +1,5 @@
+import { endpoint } from "../../endpoint";
+import { record } from "../../activity";
 import { currentUser } from "../../auth";
 import { db, read } from "../../db";
 import { settle, snapshot, change } from "../../journal";
@@ -16,6 +18,7 @@ async function handle(req: Request, write: boolean) {
     const now = Date.now();
     settle(sql, now);
     const message = write ? change(sql, v, now) : undefined;
+    if (write && !message) record(sql, v.action);
     const journal = snapshot(sql, now);
     const data =
       (!write || v?.action === "batch" || v?.action === "schedule") && !message
@@ -37,9 +40,13 @@ async function handle(req: Request, write: boolean) {
     sql.close();
   }
 }
-export function GET(req: Request) {
+async function handleGET(req: Request) {
   return handle(req, false);
 }
-export function POST(req: Request) {
+async function handlePOST(req: Request) {
   return handle(req, true);
 }
+
+export const GET = endpoint(handleGET);
+
+export const POST = endpoint(handlePOST);

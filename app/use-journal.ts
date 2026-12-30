@@ -37,6 +37,10 @@ export function useJournal(
           : { cache: "no-store" },
       );
       const result = await res.json();
+      if (!res.ok && !result.workspace && res.status !== 401) {
+        warn(result.message || "同步失败");
+        return false;
+      }
       if (result.workspace !== workspace) {
         location.reload();
         return false;

@@ -1,9 +1,11 @@
+import { endpoint } from "../endpoint";
+import { record } from "../activity";
 import { validDate } from "../personal";
 import { currentUser } from "../auth";
 import { db, read } from "../db";
 import { tags, levels, states } from "../model";
 export const dynamic = "force-dynamic";
-export async function GET() {
+async function handleGET() {
   const user = await currentUser();
   if (!user) return Response.json({}, { status: 401 });
   const sql = db(user.id);
@@ -18,7 +20,7 @@ const valid = (s: unknown, max: number): s is string =>
   typeof s === "string" && !!s.trim() && s.length <= max;
 const index = (n: number, array: string[]) =>
   Number.isInteger(n) && n >= 0 && n < array.length;
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const error = (message = "请检查输入内容", status = 400) =>
     Response.json({ message }, { status });
   if (!req.headers.get("content-type")?.startsWith("application/json"))
@@ -42,10 +44,16 @@ function write(
     Response.json({ message }, { status });
   if (t.action === "project") {
     if (!valid(t.name, 30)) return error();
+    sql.exec("BEGIN IMMEDIATE");
     const result = sql
       .prepare("INSERT OR IGNORE INTO projects(name) VALUES(?)")
       .run(t.name.trim());
-    if (!result.changes) return error("项目名已存在");
+    if (!result.changes) {
+      sql.exec("ROLLBACK");
+      return error("项目名已存在");
+    }
+    record(sql, "project");
+    sql.exec("COMMIT");
     return Response.json({
       ...read(sql),
       created: Number(result.lastInsertRowid),
@@ -112,12 +120,15 @@ function write(
             "INSERT INTO tasks(title,body,owner,tag,status,priority,due,cover,project,estimate) VALUES(?,?,?,?,?,?,?,?,?,?)",
           )
           .run(...fields).lastInsertRowid;
-      if (t.id)
-        sql
+      if (t.id) {
+        const updated = sql
           .prepare(
-            "UPDATE tasks SET title=?,body=?,owner=?,tag=?,status=?,priority=?,due=?,cover=?,project=?,estimate=?,version=version+1 WHERE id=?",
+            "UPDATE tasks SET title=?,body=?,owner=?,tag=?,status=?,priority=?,due=?,cover=?,project=?,estimate=?,phase=CASE WHEN project=? THEN phase END,version=version+1 WHERE id=?",
           )
-          .run(...fields, id);
+          .run(...fields, t.project, id);
+        if (updated.changes !== 1)
+          throw new Error("Task update was not applied");
+      }
       if (t.note.trim())
         sql
           .prepare("INSERT INTO comments(task,text) VALUES(?,?)")
@@ -126,6 +137,7 @@ function write(
       sql.exec("ROLLBACK");
       return error();
     }
+    record(sql, t.action);
     sql.exec("COMMIT");
   } catch (e) {
     sql.exec("ROLLBACK");
@@ -133,3 +145,7 @@ function write(
   }
   return Response.json(read(sql));
 }
+
+export const GET = endpoint(handleGET);
+
+export const POST = endpoint(handlePOST);

@@ -1,3 +1,4 @@
+import { templateFor, templates } from "./templates";
 import { useState, useRef, useEffect } from "react";
 import {
   ChevronLeft,
@@ -23,6 +24,7 @@ import {
 import { type Journal, type Update, shift, shortDay } from "./personal";
 
 type Props = {
+  preset: string;
   data: Data;
   journal: Journal;
   user: string;
@@ -72,6 +74,7 @@ function WeekNav({
   );
 }
 export function DailyGoals({
+  preset,
   data,
   journal,
   user,
@@ -81,10 +84,10 @@ export function DailyGoals({
   error,
   pending,
 }: Props) {
-  const [goal, setGoal] = useState(""),
+  const [goal, setGoal] = useState(preset),
     [day, pick] = useState(journal.today),
-    [days, length] = useState(30),
-    [minutes, budget] = useState(120);
+    [days, length] = useState(infer(preset).days),
+    [minutes, budget] = useState(infer(preset).minutes);
   const [rows, setRows] = useState<Timetable>([]),
     [pos, move] = useState(0),
     [name, rename] = useState(""),
@@ -107,6 +110,7 @@ export function DailyGoals({
     if (settings.days > 30) setAI(false);
     warn("");
   }
+  const matched = templateFor(goal);
   const valid = validSpan(day, days, minutes);
   async function generate() {
     if (!valid || !goal.trim() || loading) return;
@@ -189,18 +193,24 @@ export function DailyGoals({
           onChange={(e) => describe(e.target.value)}
         />
         <div className="examples">
-          {[
-            example,
-            "14 天学习 React，每天 1 小时",
-            "一周入门 Spring Boot",
-          ].map((x, i) => (
+          {templates.map((item) => (
             <button
-              key={x}
+              key={item.title}
               type="button"
               disabled={loading}
-              onClick={() => describe(x, true)}
+              onClick={() =>
+                describe(
+                  item.days +
+                    " 天" +
+                    item.text +
+                    "，每天 " +
+                    item.minutes +
+                    " 分钟",
+                  true,
+                )
+              }
             >
-              {["找开发实习", "学习 React", "入门 Spring Boot"][i]}
+              {item.title}
             </button>
           ))}
         </div>
@@ -260,13 +270,15 @@ export function DailyGoals({
             : ai
               ? "先预览再添加，不会自动投递或联系他人。"
               : "本地规划 · " +
-                (isJob(goal)
-                  ? "求职行动计划"
-                  : /spring\s*boot|react|vue|前端|python|编程|javascript|java|typescript/i.test(
-                        goal,
-                      )
-                    ? "编程学习计划"
-                    : "支持求职和编程学习，其他目标使用通用步骤") +
+                (matched
+                  ? matched.title
+                  : isJob(goal)
+                    ? "求职行动计划"
+                    : /spring\s*boot|react|vue|前端|python|编程|javascript|java|typescript/i.test(
+                          goal,
+                        )
+                      ? "编程学习计划"
+                      : "未匹配专项模板，将使用通用步骤") +
                 "。确认后自动创建项目。"}
         </small>
         {warning && <div role="alert">{warning}</div>}
@@ -437,6 +449,16 @@ export function RouteView({
     (t) => !t.due || t.due < plan.start || t.due > end,
   );
   const done = allTasks.filter((t) => t.status === 3).length;
+  const phases = templateFor(plan.goal)?.phases ?? [
+    "起步",
+    "推进",
+    "检验",
+    "收尾",
+  ];
+  const stages = phases
+    .map((name, i) => ({ name, batch: allTasks.filter((t) => t.phase === i) }))
+    .filter((x) => x.batch.length);
+  const chunks = stages.length;
   function item(t: Task) {
     return (
       <div className="scheduleRow" key={t.id}>
@@ -471,7 +493,8 @@ export function RouteView({
       <div className="planInfo">
         <b>{plan.goal}</b>
         <div>
-          {plan.start} 至 {end} · 每天 {plan.minutes} 分钟 · 已完成 {done}/
+          {plan.start} 至 {end} · 每天 {plan.minutes} 分钟
+          {plan.weekdaysOnly ? " · 仅工作日" : ""} · 已完成 {done}/
           {allTasks.length}
           {tasks.length !== allTasks.length &&
             " · 已筛选 " + tasks.length + " 项"}
@@ -483,6 +506,36 @@ export function RouteView({
         </div>
         <small>{Math.round((100 * done) / (allTasks.length || 1))}%</small>
       </div>
+      {chunks > 1 && (
+        <div className="milestones">
+          {Array.from({ length: chunks }, (_, i) => {
+            const { name, batch } = stages[i];
+            const complete = batch.filter((t) => t.status === 3).length;
+            const target =
+              batch.find((t) => t.status !== 3 && t.due) ||
+              batch.find((t) => t.due);
+            const diff = target
+              ? (Date.parse(target.due) - Date.parse(plan.start)) / 86400000
+              : -1;
+            return (
+              <button
+                key={i}
+                className={complete === batch.length ? "reached" : ""}
+                disabled={diff < 0 || diff >= plan.days}
+                onClick={() => move(Math.floor(diff / 7) * 7)}
+              >
+                <i>{complete === batch.length ? "✓" : i + 1}</i>
+                <span>
+                  {name}
+                  <small>
+                    {complete}/{batch.length} 项
+                  </small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <WeekNav count={plan.days} pos={pos} move={move} start={plan.start} />
       {Array.from({ length: Math.min(7, plan.days - pos) }, (_, i) => {
         const date = shift(plan.start, pos + i);
@@ -520,7 +573,7 @@ export function RouteView({
       })}
       {!!extra.length && (
         <div className="planBlock">
-          <h3>其他日期及未排期任务</h3>
+          <h3>其他日期及未排期任务 · {extra.length} 项</h3>
           {extra.map(item)}
         </div>
       )}
